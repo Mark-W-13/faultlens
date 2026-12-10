@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import os
 import random
 import re
@@ -111,7 +112,14 @@ def choose_workload(point: int, index: int) -> str:
     return ["alloc", "exec", "file", "pipe"][index % 4]
 
 
-def choose_point(strategy: str, covered: set[int], points: list[int], rng: random.Random) -> int:
+def choose_point(
+    strategy: str,
+    covered: set[int],
+    points: list[int],
+    rng: random.Random,
+    stats: dict[int, dict] | None = None,
+    total: int = 0,
+) -> int:
     if strategy == "baseline":
         return 1
     if strategy == "random":
@@ -121,6 +129,26 @@ def choose_point(strategy: str, covered: set[int], points: list[int], rng: rando
         if uncovered:
             return rng.choice(uncovered)
         return rng.choice(points)
+    if strategy == "ucb":
+        # UCB1 over "new EP bits discovered by this point"; untried points
+        # first, then reward average + exploration bonus.
+        stats = stats or {}
+        untried = [p for p in points if stats.get(p, {}).get("runs", 0) == 0]
+        if untried:
+            return rng.choice(untried)
+        best_score = -1.0
+        best: list[int] = []
+        for p in points:
+            s = stats[p]
+            avg = s["reward"] / s["runs"]
+            bonus = math.sqrt(2.0 * math.log(total + 1) / s["runs"])
+            score = avg + bonus
+            if score > best_score + 1e-12:
+                best_score = score
+                best = [p]
+            elif abs(score - best_score) <= 1e-12:
+                best.append(p)
+        return rng.choice(best)
     raise ValueError(f"unknown strategy: {strategy}")
 
 
@@ -263,42 +291,51 @@ def main() -> int:
         "fs": str(Path(cfg["fs"]).resolve()),
     }
 
+    replicates = int(cfg.get("replicates", 1))
+    scheduler_seed = str(cfg.get("scheduler_seed", ""))
     for strategy in strategies:
-        covered: set[int] = set()
-        rng = random.Random(f"faultlens:{strategy}")
         cfg["_strategy"] = strategy
         cfg["_commit"] = meta["commit"]
+        for rep in range(replicates):
+            covered: set[int] = set()
+            stats: dict[int, dict] = {p: {"runs": 0, "reward": 0} for p in points}
+            rng = random.Random(f"faultlens:{strategy}:{scheduler_seed}:{rep}")
 
-        for i in range(max_runs):
-            point = choose_point(strategy, covered, points, rng)
-            model = POINT_MODEL[point] if strategy != "baseline" else 0
-            if cfg.get("fixed_workload"):
-                workload = str(cfg["fixed_workload"])
-            elif strategy == "baseline":
-                wl = cfg.get("workloads", ["alloc", "exec", "file", "pipe", "mixed"])
-                workload = wl[i % len(wl)]
-            else:
-                workload = choose_workload(point, i)
-            rate = rates[i % len(rates)]
-            if cfg.get("fixed_seed"):
-                seed = seeds[0]
-            else:
-                seed = seeds[i % len(seeds)] * 1000 + i
-            run_id = f"{cfg['name']}-{strategy}-{i:03d}-p{point}"
+            for i in range(max_runs):
+                total = sum(s["runs"] for s in stats.values())
+                point = choose_point(strategy, covered, points, rng, stats, total)
+                model = POINT_MODEL[point] if strategy != "baseline" else 0
+                if cfg.get("fixed_workload"):
+                    workload = str(cfg["fixed_workload"])
+                elif strategy == "baseline":
+                    wl = cfg.get("workloads", ["alloc", "exec", "file", "pipe", "mixed"])
+                    workload = wl[i % len(wl)]
+                else:
+                    workload = choose_workload(point, i)
+                rate = rates[i % len(rates)]
+                if cfg.get("fixed_seed"):
+                    seed = seeds[0]
+                else:
+                    seed = seeds[i % len(seeds)] * 1000 + i
+                run_id = f"{cfg['name']}-{strategy}-r{rep}-{i:03d}-p{point}"
 
-            row = run_one(cfg, point, model, workload, rate, seed, iters, raw_dir, run_id)
-            all_rows.append(row)
+                row = run_one(cfg, point, model, workload, rate, seed, iters, raw_dir, run_id)
+                row["replicate"] = rep
+                all_rows.append(row)
 
-            new_eps = ep_set(int(row["ep_bitmap"])) | set(
-                int(x) for x in str(row["ep_ids"]).split() if x
-            )
-            covered |= new_eps
-            print(
-                f"[{strategy}] {i+1}/{max_runs} p{point} m{model} {workload} "
-                f"rate=1/{rate} seed={seed} -> {row['outcome']} "
-                f"inj={row['injections']} eps={sorted(new_eps)}",
-                flush=True,
-            )
+                run_eps = ep_set(int(row["ep_bitmap"])) | set(
+                    int(x) for x in str(row["ep_ids"]).split() if x
+                )
+                reward = len(run_eps - covered)
+                covered |= run_eps
+                stats[point]["runs"] += 1
+                stats[point]["reward"] += reward
+                print(
+                    f"[{strategy}/r{rep}] {i+1}/{max_runs} p{point} m{model} {workload} "
+                    f"rate=1/{rate} seed={seed} -> {row['outcome']} "
+                    f"inj={row['injections']} eps={sorted(run_eps)} new={reward}",
+                    flush=True,
+                )
 
     csv_path = out_dir / "summary.csv"
     fieldnames = list(all_rows[0].keys()) if all_rows else []
