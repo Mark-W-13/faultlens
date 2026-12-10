@@ -1,0 +1,64 @@
+{
+  "cases": [
+    {
+      "case": "auth_bad_arm",
+      "command": "fi_run badarm",
+      "expect_contains": "FI_AUTH arm=-1",
+      "expect_panic": false,
+      "has_marker": true,
+      "has_panic": false,
+      "no_leak": true,
+      "pass": true
+    },
+    {
+      "case": "auth_bad_reset",
+      "command": "fi_run badreset",
+      "expect_contains": "FI_AUTH reset=-1",
+      "expect_panic": false,
+      "has_marker": true,
+      "has_panic": false,
+      "no_leak": true,
+      "pass": true
+    },
+    {
+      "case": "alloc_exhaustion",
+      "command": "fi_run run alloc 1 1 1 777 8",
+      "expect_contains": "FI_RESULT",
+      "expect_panic": false,
+      "has_marker": true,
+      "has_panic": false,
+      "no_leak": true,
+      "pass": true
+    },
+    {
+      "case": "bget_exhaustion",
+      "command": "fi_run run file 1 12 1 778 8",
+      "expect_contains": "panic",
+      "expect_panic": true,
+      "has_marker": true,
+      "has_panic": true,
+      "no_leak": true,
+      "pass": true
+    },
+    {
+      "case": "disk_persistent",
+      "command": "fi_run run file 3 11 1 779 8",
+      "expect_contains": "panic",
+      "expect_panic": true,
+      "has_marker": true,
+      "has_panic": true,
+      "no_leak": true,
+      "pass": true
+    },
+    {
+      "case": "disk_transient",
+      "command": "fi_run run file 3 11 32 780 8",
+      "expect_contains": "FI_RESULT",
+      "expect_panic": false,
+      "has_marker": true,
+      "has_panic": false,
+      "no_leak": true,
+      "pass": true
+    }
+  ]
+}

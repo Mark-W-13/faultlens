@@ -1,0 +1,44 @@
+{
+  "repeats": 5,
+  "results": [
+    {
+      "variant": "hardened",
+      "ticks": [
+        22,
+        22,
+        28,
+        25,
+        27
+      ],
+      "median_ticks": 25,
+      "wall_ms": [
+        2790,
+        2790,
+        3414,
+        3052,
+        3312
+      ],
+      "median_wall_ms": 3052
+    },
+    {
+      "variant": "no-fi",
+      "ticks": [
+        23,
+        24,
+        21,
+        24,
+        21
+      ],
+      "median_ticks": 23,
+      "wall_ms": [
+        2831,
+        3012,
+        2609,
+        2911,
+        2629
+      ],
+      "median_wall_ms": 2831
+    }
+  ],
+  "tick_overhead_percent": 8.695652173913043
+}

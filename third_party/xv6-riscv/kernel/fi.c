@@ -88,6 +88,13 @@ fi_init(void)
 int
 fi_arm(int model, int point, int rate, uint64 seed)
 {
+#if !FI_ENABLE
+  (void)model;
+  (void)point;
+  (void)rate;
+  (void)seed;
+  return 0;
+#else
   if (model < FI_MODEL_ALLOC || model > FI_MODEL_DISK)
     return 0;
   if (point < 0 || point >= FI_PT_MAX)
@@ -113,6 +120,7 @@ fi_arm(int model, int point, int rate, uint64 seed)
   fi.kalloc_base = fi.kalloc_pages;
   release(&fi.lock);
   return 1;
+#endif
 }
 
 void
@@ -140,6 +148,11 @@ fi_should_fail(int pt)
 {
   int pm;
   uint64 r;
+
+#if !FI_ENABLE
+  (void)pt;
+  return 0;
+#endif
 
   if (!fi.ready || fi.suspend || fi.model == FI_MODEL_NONE)
     return 0;
@@ -225,17 +238,25 @@ fi_resume(void)
 void
 fi_hit(int ep)
 {
+#if !FI_ENABLE
+  (void)ep;
+  return;
+#else
   if (!fi.ready || ep <= 0 || ep >= EP_MAX)
     return;
   acquire(&fi.lock);
   fi.ep_bitmap |= (1UL << ep);
   fi.ep_hits[ep]++;
   release(&fi.lock);
+#endif
 }
 
 void
 fi_disk_error(void)
 {
+#if !FI_ENABLE
+  return;
+#endif
   if (!fi.ready)
     return;
   acquire(&fi.lock);
@@ -247,6 +268,10 @@ fi_disk_error(void)
 void
 fi_kalloc_account(int delta)
 {
+#if !FI_ENABLE
+  (void)delta;
+  return;
+#endif
   if (!fi.ready)
     return;
   acquire(&fi.lock);

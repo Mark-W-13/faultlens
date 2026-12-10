@@ -1,0 +1,23 @@
+$ fi_run run file 3 11 8 101021 8
+FI_ARMED workload=file model=3 point=11 rate=8 seed=101021 iters=8
+fi: disk I/O error, retry 1/2 block=33
+fi: disk I/O error, retry 1/2 block=5
+fi: disk I/O error, retry 1/2 block=47
+fi: disk I/O error, retry 1/2 block=3
+fi: disk I/O error, retry 1/2 block=47
+fi: disk I/O error, retry 1/2 block=46
+fi: disk I/O error, retry 1/2 block=3
+fi: disk I/O error, retry 1/2 block=1004
+fi: disk I/O error, retry 1/2 block=34
+fi: disk I/O error, retry 1/2 block=34
+fi: disk I/O error, retry 1/2 block=34
+fi: disk I/O error, retry 2/2 block=34
+fi: disk I/O error, retry 1/2 block=3
+fi: disk I/O error, retry 1/2 block=1004
+fi: disk I/O error, retry 1/2 block=4
+fi: disk I/O error, retry 1/2 block=34
+fi: disk I/O error, retry 1/2 block=46
+fi: disk I/O error, retry 1/2 block=3
+fi: disk I/O error, retry 1/2 block=34
+fi: disk I/O error, retry 1/2 block=3
+FI_RESULT {"model":3,"point":11,"rate":8,"seed":101021,"seq":20,"injections":20,"ep_bitmap":2048,"kalloc_pages":201,"kalloc_base":201,"disk_errors":20}

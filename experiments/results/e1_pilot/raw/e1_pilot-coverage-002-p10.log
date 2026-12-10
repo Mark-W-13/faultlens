@@ -1,0 +1,3 @@
+$ fi_run run file 2 10 4 11002 6
+FI_ARMED workload=file model=2 point=10 rate=4 seed=11002 iters=6
+FI_RESULT {"model":2,"point":10,"rate":4,"seed":11002,"seq":1,"injections":1,"ep_bitmap":1024,"kalloc_pages":201,"kalloc_base":201,"disk_errors":0}

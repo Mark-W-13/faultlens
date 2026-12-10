@@ -133,6 +133,25 @@ workload_mixed(int iters)
   workload_pipe(iters);
 }
 
+static void
+run_workload(char *workload, int iters)
+{
+  if (strcmp(workload, "alloc") == 0)
+    workload_alloc(iters);
+  else if (strcmp(workload, "exec") == 0)
+    workload_exec(iters);
+  else if (strcmp(workload, "file") == 0)
+    workload_file(iters);
+  else if (strcmp(workload, "pipe") == 0)
+    workload_pipe(iters);
+  else if (strcmp(workload, "mixed") == 0)
+    workload_mixed(iters);
+  else {
+    printf("FI_UNKNOWN_WORKLOAD %s\n", workload);
+    exit(1);
+  }
+}
+
 int
 main(int argc, char **argv)
 {
@@ -143,6 +162,34 @@ main(int argc, char **argv)
 
   if (strcmp(argv[1], "ping") == 0) {
     printf("FI_PING %d\n", fi(FI_OP_PING, 0, 0, 0, 0, 0));
+    exit(0);
+  }
+
+  // Negative test: an incorrect magic token must not arm/reset the injector.
+  if (strcmp(argv[1], "badarm") == 0) {
+    int r = fi(FI_OP_ARM, 0xdead, 1, 1, 1, 1);
+    printf("FI_AUTH arm=%d\n", r);
+    exit(r == -1 ? 0 : 1);
+  }
+  if (strcmp(argv[1], "badreset") == 0) {
+    int r = fi(FI_OP_RESET, 0xdead, 0, 0, 0, 0);
+    printf("FI_AUTH reset=%d\n", r);
+    exit(r == -1 ? 0 : 1);
+  }
+
+  if (strcmp(argv[1], "baseline") == 0 && argc >= 4) {
+    char *w = argv[2];
+    int it = atoi(argv[3]);
+    if (do_reset() < 0) {
+      printf("FI_RESET_FAIL\n");
+      exit(1);
+    }
+    printf("FI_BASELINE workload=%s iters=%d\n", w, it);
+    int t0 = uptime();
+    run_workload(w, it);
+    int t1 = uptime();
+    printf("FI_TIME %d\n", t1 - t0);
+    print_stats();
     exit(0);
   }
 
@@ -184,20 +231,7 @@ main(int argc, char **argv)
     exit(1);
   }
 
-  if (strcmp(workload, "alloc") == 0)
-    workload_alloc(iters);
-  else if (strcmp(workload, "file") == 0)
-    workload_file(iters);
-  else if (strcmp(workload, "exec") == 0)
-    workload_exec(iters);
-  else if (strcmp(workload, "pipe") == 0)
-    workload_pipe(iters);
-  else if (strcmp(workload, "mixed") == 0)
-    workload_mixed(iters);
-  else {
-    printf("FI_UNKNOWN_WORKLOAD %s\n", workload);
-    exit(1);
-  }
+  run_workload(workload, iters);
 
   print_stats();
   exit(0);

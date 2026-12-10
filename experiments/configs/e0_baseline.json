@@ -1,0 +1,17 @@
+{
+  "name": "e0_baseline",
+  "repo": ".",
+  "kernel": "build/variants/hardened/kernel",
+  "fs": "build/variants/hardened/fs.img",
+  "points": [1],
+  "workloads": ["alloc", "exec", "file", "pipe", "mixed"],
+  "rates": [1],
+  "seeds": [1],
+  "strategies": ["baseline"],
+  "iters": 8,
+  "max_runs": 10,
+  "timeout": 20,
+  "smp": 1,
+  "mem": "128M",
+  "cmd_template": "fi_run baseline {workload} {iters}"
+}

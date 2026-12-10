@@ -1,0 +1,15 @@
+{
+  "name": "e7_hardened",
+  "repo": ".",
+  "kernel": "build/variants/hardened/kernel",
+  "fs": "build/variants/hardened/fs.img",
+  "points": [11],
+  "rates": [1, 4, 8, 16, 32],
+  "seeds": [5],
+  "strategies": ["random"],
+  "iters": 8,
+  "max_runs": 10,
+  "timeout": 20,
+  "smp": 1,
+  "mem": "128M"
+}

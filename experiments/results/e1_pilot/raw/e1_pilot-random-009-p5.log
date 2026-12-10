@@ -1,0 +1,6 @@
+$ fi_run run exec 1 5 4 22009 6
+FI_ARMED workload=exec model=1 point=5 rate=4 seed=22009 iters=6
+x
+x
+x
+FI_RESULT {"model":1,"point":5,"rate":4,"seed":22009,"seq":3,"injections":3,"ep_bitmap":32,"kalloc_pages":201,"kalloc_base":201,"disk_errors":0}

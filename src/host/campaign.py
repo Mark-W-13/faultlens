@@ -112,6 +112,8 @@ def choose_workload(point: int, index: int) -> str:
 
 
 def choose_point(strategy: str, covered: set[int], points: list[int], rng: random.Random) -> int:
+    if strategy == "baseline":
+        return 1
     if strategy == "random":
         return rng.choice(points)
     if strategy == "coverage":
@@ -149,13 +151,19 @@ def run_one(
     error = ""
     text = ""
     marker = False
+    template = cfg.get("cmd_template")
+    if template:
+        command = str(template).format(
+            workload=workload, model=model, point=point,
+            rate=rate, seed=seed, iters=iters,
+        )
+    else:
+        command = f"fi_run run {workload} {model} {point} {rate} {seed} {iters}"
+
     try:
         with QemuSession(qcfg) as sess:
             try:
-                marker, text = sess.run_command(
-                    f"fi_run run {workload} {model} {point} {rate} {seed} {iters}",
-                    timeout=timeout,
-                )
+                marker, text = sess.run_command(command, timeout=timeout)
             except Exception:
                 # Preserve whatever the serial console produced before the
                 # failure (boot messages are useful for diagnosis).
@@ -185,7 +193,7 @@ def run_one(
         bitmap = int(result.get("ep_bitmap", 0))
         kalloc_delta = int(result.get("kalloc_pages", 0)) - int(result.get("kalloc_base", 0))
         disk_errors = int(result.get("disk_errors", 0))
-        if kalloc_delta != 0:
+        if model != 0 and kalloc_delta != 0:
             outcome = "LEAK"
 
     eps = ep_set(bitmap)
@@ -255,8 +263,12 @@ def main() -> int:
 
         for i in range(max_runs):
             point = choose_point(strategy, covered, points, rng)
-            model = POINT_MODEL[point]
-            workload = choose_workload(point, i)
+            model = POINT_MODEL[point] if strategy != "baseline" else 0
+            if strategy == "baseline":
+                wl = cfg.get("workloads", ["alloc", "exec", "file", "pipe", "mixed"])
+                workload = wl[i % len(wl)]
+            else:
+                workload = choose_workload(point, i)
             rate = rates[i % len(rates)]
             seed = seeds[i % len(seeds)] * 1000 + i
             run_id = f"{cfg['name']}-{strategy}-{i:03d}-p{point}"
