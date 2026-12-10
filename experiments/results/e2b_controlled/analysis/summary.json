@@ -53,6 +53,7 @@
       "recovered": 21,
       "panic": 3,
       "leak": 0,
+      "contract": 0,
       "hang": 0,
       "error": 0
     },
@@ -109,6 +110,7 @@
       "recovered": 21,
       "panic": 3,
       "leak": 0,
+      "contract": 0,
       "hang": 0,
       "error": 0
     }

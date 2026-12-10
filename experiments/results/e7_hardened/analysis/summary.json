@@ -27,6 +27,7 @@
       "recovered": 4,
       "panic": 6,
       "leak": 0,
+      "contract": 0,
       "hang": 0,
       "error": 0
     }
