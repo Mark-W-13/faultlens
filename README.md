@@ -82,10 +82,11 @@ FaultLens 以 MIT xv6-riscv 为基线，在分配、用户拷贝、块 I/O 等�
 - `HANG`：超过超时仍无 prompt；
 - `LEAK`：`kalloc` 记账未回到基线；
 - `CONTRACT`：分配失败后 `sbrk` break 变化，或失败 `fork` 留下可 `wait` 的子进程（`E8`）；
+- `FS_CORRUPT`：运行后用 host 端 `fsck.py` 检查 fs.img 失败（E10）；
 - `RECOVERED`：干净失败且无上述问题。
 
-`FS_CORRUPT`（文件系统一致性）仍是**设计目标**，当前未实现；
-`CONTRACT` 目前只覆盖 `sbrk`/`fork` 子集，文件/pipe 的部分状态契约是后续工作。
+`FS_CORRUPT` 已实现基础版本（superblock/布局/inode/目录/位图/泄漏/双重分配），
+但不做日志重放，也不检查数据内容；`CONTRACT` 目前只覆盖 `sbrk`/`fork` 子集。
 边界详见 `docs/03-架构设计.md` 与 `docs/06-安全与鲁棒性.md`。
 
 ## 3. 快速开始
@@ -124,7 +125,7 @@ python3 src/host/analyze.py --input experiments/results/e2 \
     --out experiments/results/e2/analysis
 ```
 
-> MVP 已完成并跑通：E0 基线、E2/E2b/E2c 随机 vs 覆盖引导 vs UCB、E4 安全矩阵、E6 开销、E7 磁盘加固 before/after、E8 契约 oracle、E9 bget 自然耗尽 before/after。
+> MVP 已完成并跑通：E0 基线、E2/E2b/E2c 随机 vs 覆盖引导 vs UCB、E4 安全矩阵、E6 开销、E7 磁盘加固 before/after、E8 契约 oracle、E9 bget 自然耗尽 before/after、E10 FS 一致性 oracle。
 > 当前提交是 2026-12-24 截止前的可运行版本；未完成项在 `docs/05-测试与实验.md`、`docs/06-安全与鲁棒性.md` 中明确标注。
 
 ## 4. 仓库结构
@@ -184,6 +185,7 @@ faultlens/
 - **E6 开销**：`hardened` vs `no-fi` 中位 ticks 25 vs 23（+8.7%，QEMU 噪声较大，仅数量级参考）。
 - **E8 契约 oracle**：12/12 RECOVERED，0 次 `CONTRACT` 违约；覆盖 `sbrk`/`fork` 子集。
 - **E9 bget 自然耗尽**：baseline 3/3 panic；hardened 3/3 等待后完成（`waits=1`）。
+- **E10 FS 一致性**：12/12 运行 fsck 通过；`fsck_test` 能检出 bitmap 泄漏、nlink 不一致、坏目录项。
 
 完整表格、图表与分析见：
 
