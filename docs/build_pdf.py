@@ -73,6 +73,30 @@ ABSTRACT = """
 """
 
 
+def add_page_numbers(pdf: Path) -> None:
+    """Stamp a simple page number on every page except the cover."""
+    try:
+        import fitz  # PyMuPDF
+    except Exception:
+        return
+    doc = fitz.open(pdf)
+    for i, page in enumerate(doc):
+        if i == 0:
+            continue
+        text = str(i + 1)
+        page.insert_text(
+            (page.rect.width / 2 - 5, page.rect.height - 16),
+            text,
+            fontsize=9,
+            fontname="helv",
+            color=(0.45, 0.45, 0.45),
+        )
+    tmp = pdf.with_suffix(".numbered.pdf")
+    doc.save(tmp)
+    doc.close()
+    tmp.replace(pdf)
+
+
 def main() -> int:
     md = markdown.Markdown(
         extensions=["tables", "fenced_code", "toc", "attr_list"],
@@ -160,6 +184,7 @@ def main() -> int:
     subprocess.run(cmd, check=True)
     if tmp_pdf.exists():
         OUT_PDF.write_bytes(tmp_pdf.read_bytes())
+        add_page_numbers(OUT_PDF)
         print("wrote", OUT_PDF, OUT_PDF.stat().st_size, "bytes")
     else:
         print("PDF not produced", file=sys.stderr)
