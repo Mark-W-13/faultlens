@@ -172,7 +172,7 @@ faultlens/
 ### 5.3 其他
 
 - **E0 基线**：10/10 RECOVERED，无泄漏。
-- **E4 安全/鲁棒性**：6/6 PASS（错误 magic、分配耗尽、bget 耗尽、磁盘持久/瞬态错误）。
+- **E4 安全/鲁棒性**：6/6 PASS（错误 magic、分配耗尽、bget 耗尽（预期 panic，作为 DoS 发现）、磁盘持久/瞬态错误）。
 - **E5 确定性**：同 seed/workload 6/6 结果一致。
 - **E6 开销**：`hardened` vs `no-fi` 中位 ticks 25 vs 23（+8.7%，QEMU 噪声较大，仅数量级参考）。
 
