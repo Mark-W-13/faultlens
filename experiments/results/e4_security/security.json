@@ -7,7 +7,8 @@
       "expect_panic": false,
       "has_marker": true,
       "has_panic": false,
-      "no_leak": true,
+      "alive": null,
+      "no_leak": null,
       "pass": true
     },
     {
@@ -17,7 +18,8 @@
       "expect_panic": false,
       "has_marker": true,
       "has_panic": false,
-      "no_leak": true,
+      "alive": null,
+      "no_leak": null,
       "pass": true
     },
     {
@@ -27,6 +29,7 @@
       "expect_panic": false,
       "has_marker": true,
       "has_panic": false,
+      "alive": true,
       "no_leak": true,
       "pass": true
     },
@@ -37,7 +40,8 @@
       "expect_panic": true,
       "has_marker": true,
       "has_panic": true,
-      "no_leak": true,
+      "alive": null,
+      "no_leak": null,
       "pass": true
     },
     {
@@ -47,7 +51,8 @@
       "expect_panic": true,
       "has_marker": true,
       "has_panic": true,
-      "no_leak": true,
+      "alive": null,
+      "no_leak": null,
       "pass": true
     },
     {
@@ -57,7 +62,8 @@
       "expect_panic": false,
       "has_marker": true,
       "has_panic": false,
-      "no_leak": true,
+      "alive": null,
+      "no_leak": null,
       "pass": true
     }
   ]

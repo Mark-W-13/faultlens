@@ -1,0 +1,16 @@
+{
+  "name": "e2b_controlled",
+  "repo": ".",
+  "kernel": "build/variants/hardened/kernel",
+  "fs": "build/variants/hardened/fs.img",
+  "points": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+  "rates": [4, 8],
+  "seeds": [101, 202, 303],
+  "strategies": ["random", "coverage"],
+  "iters": 8,
+  "max_runs": 24,
+  "timeout": 20,
+  "smp": 1,
+  "mem": "128M",
+  "fixed_workload": "mixed"
+}
