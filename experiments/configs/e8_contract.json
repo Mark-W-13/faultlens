@@ -1,0 +1,16 @@
+{
+  "name": "e8_contract",
+  "repo": ".",
+  "kernel": "build/variants/hardened/kernel",
+  "fs": "build/variants/hardened/fs.img",
+  "points": [1, 2, 4],
+  "rates": [4, 8],
+  "seeds": [7, 8, 9],
+  "strategies": ["random"],
+  "iters": 12,
+  "max_runs": 12,
+  "timeout": 20,
+  "smp": 1,
+  "mem": "128M",
+  "fixed_workload": "alloc"
+}

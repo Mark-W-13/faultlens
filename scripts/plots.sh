@@ -4,7 +4,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-for name in e0 e1_pilot e2 e5_repeat e7_hardened e7_baseline_disk; do
+for name in e0 e1_pilot e2 e2b_controlled e5_repeat e7_hardened e7_baseline_disk e8_contract; do
   dir="$ROOT/experiments/results/$name"
   if [[ -f "$dir/summary.csv" ]]; then
     echo "[plots] $name"

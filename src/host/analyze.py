@@ -77,6 +77,7 @@ def summarize(rows: list[dict]) -> dict:
             "recovered": outcomes.get("RECOVERED", 0),
             "panic": outcomes.get("PANIC", 0),
             "leak": outcomes.get("LEAK", 0),
+            "contract": outcomes.get("CONTRACT", 0),
             "hang": outcomes.get("HANG", 0),
             "error": outcomes.get("ERROR", 0),
         }
@@ -114,13 +115,14 @@ def plot_cumulative(summary: dict, outdir: Path) -> None:
 
 def plot_outcomes(summary: dict, outdir: Path) -> None:
     strategies = list(summary["strategies"].keys())
-    outcomes = ["RECOVERED", "PANIC", "LEAK", "HANG", "ERROR"]
+    outcomes = ["RECOVERED", "PANIC", "LEAK", "CONTRACT", "HANG", "ERROR"]
     plt.figure(figsize=(7, 4))
     bottom = [0] * len(strategies)
     colors = {
         "RECOVERED": "#4c78a8",
         "PANIC": "#e45756",
         "LEAK": "#f58518",
+        "CONTRACT": "#8c6bb1",
         "HANG": "#72b7b2",
         "ERROR": "#b279a2",
     }
@@ -178,12 +180,12 @@ def write_markdown(summary: dict, outdir: Path) -> None:
     lines = ["# Campaign summary", ""]
     lines.append(f"- total runs: {summary['runs']}")
     lines.append("")
-    lines.append("| strategy | runs | unique EPs | recovered | panic | leak | injections |")
-    lines.append("|---|---:|---:|---:|---:|---:|---:|")
+    lines.append("| strategy | runs | unique EPs | recovered | panic | leak | contract | injections |")
+    lines.append("|---|---:|---:|---:|---:|---:|---:|---:|")
     for strategy, s in summary["strategies"].items():
         lines.append(
             f"| {strategy} | {s['runs']} | {s['unique_ep_count']} | {s['recovered']} | "
-            f"{s['panic']} | {s['leak']} | {s['injections']} |"
+            f"{s['panic']} | {s['leak']} | {s['contract']} | {s['injections']} |"
         )
     lines.append("")
     for strategy, s in summary["strategies"].items():

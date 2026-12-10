@@ -12,6 +12,8 @@
 #include "user/user.h"
 
 static struct fi_stats st;
+// 0 = ok, 1 = sbrk failure changed the break, 2 = fork failure left a child.
+static int contract_code;
 
 static int
 do_arm(int model, int point, int rate, uint64 seed)
@@ -46,9 +48,11 @@ print_stats(void)
 
   printf("FI_RESULT {\"model\":%d,\"point\":%d,\"rate\":%d,\"seed\":%ld,"
          "\"seq\":%ld,\"injections\":%ld,\"ep_bitmap\":%ld,"
-         "\"kalloc_pages\":%ld,\"kalloc_base\":%ld,\"disk_errors\":%ld}\n",
+         "\"kalloc_pages\":%ld,\"kalloc_base\":%ld,\"disk_errors\":%ld,"
+         "\"contract_code\":%d}\n",
          st.model, st.point, st.rate, st.seed, st.seq, st.injections,
-         st.ep_bitmap, st.kalloc_pages, st.kalloc_base, st.disk_errors);
+         st.ep_bitmap, st.kalloc_pages, st.kalloc_base, st.disk_errors,
+         contract_code);
 }
 
 static void
@@ -60,12 +64,24 @@ workload_alloc(int iters)
     int pid = fork();
     if (pid == 0)
       exit(0);
-    if (pid > 0)
-      wait(0);
+    if (pid > 0) {
+      if (wait(0) < 0 && contract_code == 0)
+        contract_code = 2;
+    } else {
+      // A failed fork must not leave a waitable child behind.
+      if (wait(0) != -1 && contract_code == 0)
+        contract_code = 2;
+    }
 
+    char *before = sbrk(0);
     char *p = sbrk(4096);
-    if (p != SBRK_ERROR)
+    if (p == SBRK_ERROR) {
+      // A failed sbrk must not change the program break.
+      if (sbrk(0) != before && contract_code == 0)
+        contract_code = 1;
+    } else {
       total += 4096;
+    }
   }
 
   if (total > 0)

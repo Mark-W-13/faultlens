@@ -9,6 +9,7 @@
       "has_panic": false,
       "alive": null,
       "no_leak": null,
+      "contract_ok": null,
       "pass": true
     },
     {
@@ -20,6 +21,7 @@
       "has_panic": false,
       "alive": null,
       "no_leak": null,
+      "contract_ok": null,
       "pass": true
     },
     {
@@ -31,6 +33,7 @@
       "has_panic": false,
       "alive": true,
       "no_leak": true,
+      "contract_ok": true,
       "pass": true
     },
     {
@@ -42,6 +45,7 @@
       "has_panic": true,
       "alive": null,
       "no_leak": null,
+      "contract_ok": null,
       "pass": true
     },
     {
@@ -53,6 +57,7 @@
       "has_panic": true,
       "alive": null,
       "no_leak": null,
+      "contract_ok": null,
       "pass": true
     },
     {
@@ -64,6 +69,7 @@
       "has_panic": false,
       "alive": null,
       "no_leak": null,
+      "contract_ok": true,
       "pass": true
     }
   ]

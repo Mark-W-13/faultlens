@@ -9,6 +9,7 @@ checks can be rerun before submission.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -89,16 +90,17 @@ def main() -> int:
             ok = ok and (alive is True)
 
         no_leak = None
-        if case.get("expect_no_leak"):
-            import re
-
-            m = re.search(r"FI_RESULT (\{[^\n]*\})", text)
-            if m:
-                data = json.loads(m.group(1))
+        contract_ok = None
+        m = re.search(r"FI_RESULT (\{[^\n]*\})", text)
+        if m:
+            data = json.loads(m.group(1))
+            contract_ok = int(data.get("contract_code", 0)) == 0
+            ok = ok and contract_ok
+            if case.get("expect_no_leak"):
                 no_leak = int(data.get("kalloc_pages", 0)) == int(data.get("kalloc_base", 0))
                 ok = ok and no_leak
-            else:
-                ok = False
+        elif case.get("expect_no_leak"):
+            ok = False
 
         rows.append({
             "case": case["id"],
@@ -109,11 +111,12 @@ def main() -> int:
             "has_panic": has_panic,
             "alive": alive,
             "no_leak": no_leak,
+            "contract_ok": contract_ok,
             "pass": ok,
         })
         print(
             f"{'PASS' if ok else 'FAIL'} {case['id']}: marker={has_marker} "
-            f"panic={has_panic} alive={alive} leak_ok={no_leak}"
+            f"panic={has_panic} alive={alive} leak_ok={no_leak} contract_ok={contract_ok}"
         )
 
     (OUT / "security.json").write_text(json.dumps({"cases": rows}, indent=2), encoding="utf-8")

@@ -182,6 +182,7 @@ def run_one(
     bitmap = 0
     kalloc_delta = 0
     disk_errors = 0
+    contract_code = 0
     notes = error
 
     if "panic" in text:
@@ -193,8 +194,11 @@ def run_one(
         bitmap = int(result.get("ep_bitmap", 0))
         kalloc_delta = int(result.get("kalloc_pages", 0)) - int(result.get("kalloc_base", 0))
         disk_errors = int(result.get("disk_errors", 0))
+        contract_code = int(result.get("contract_code", 0))
         if kalloc_delta != 0:
             outcome = "LEAK"
+        elif contract_code != 0:
+            outcome = "CONTRACT"
 
     eps = ep_set(bitmap)
     if outcome == "PANIC":
@@ -215,6 +219,7 @@ def run_one(
         "ep_ids": " ".join(str(x) for x in sorted(eps)),
         "kalloc_delta": kalloc_delta,
         "disk_errors": disk_errors,
+        "contract_code": contract_code,
         "outcome": outcome,
         "duration_ms": duration_ms,
         "commit": cfg["_commit"],
