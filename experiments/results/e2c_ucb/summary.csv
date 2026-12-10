@@ -1,0 +1,97 @@
+run_id,strategy,point,model,workload,rate,seed,iters,injections,ep_bitmap,ep_ids,kalloc_delta,disk_errors,contract_code,bget_waits,outcome,duration_ms,commit,notes,replicate
+e2c_ucb-random-r0-000-p4,random,4,1,mixed,4,101000,8,3,16,4,0,0,0,0,RECOVERED,1019,86d6378,,0
+e2c_ucb-random-r0-001-p3,random,3,1,mixed,8,202001,8,1,32776,3 15,0,0,0,0,RECOVERED,968,86d6378,,0
+e2c_ucb-random-r0-002-p11,random,11,3,mixed,4,303002,8,0,0,11,0,0,0,0,PANIC,655,86d6378,,0
+e2c_ucb-random-r0-003-p4,random,4,1,mixed,8,101003,8,0,0,,0,0,0,0,RECOVERED,970,86d6378,,0
+e2c_ucb-random-r0-004-p5,random,5,1,mixed,4,202004,8,2,32,5,0,0,0,0,RECOVERED,1078,86d6378,,0
+e2c_ucb-random-r0-005-p8,random,8,1,mixed,8,303005,8,3,256,8,0,0,0,0,RECOVERED,1028,86d6378,,0
+e2c_ucb-random-r0-006-p4,random,4,1,mixed,4,101006,8,3,16,4,0,0,0,0,RECOVERED,1090,86d6378,,0
+e2c_ucb-random-r0-007-p9,random,9,2,mixed,8,202007,8,2,512,9,0,0,0,0,RECOVERED,1037,86d6378,,0
+e2c_ucb-random-r0-008-p3,random,3,1,mixed,4,303008,8,1,8,3,0,0,0,0,RECOVERED,1057,86d6378,,0
+e2c_ucb-random-r0-009-p6,random,6,1,mixed,8,101009,8,0,0,,0,0,0,0,RECOVERED,1058,86d6378,,0
+e2c_ucb-random-r0-010-p9,random,9,2,mixed,4,202010,8,5,512,9,0,0,0,0,RECOVERED,1058,86d6378,,0
+e2c_ucb-random-r0-011-p1,random,1,1,mixed,8,303011,8,10,32862,1 2 3 4 6 15,0,0,0,0,RECOVERED,1139,86d6378,,0
+e2c_ucb-random-r0-012-p6,random,6,1,mixed,4,101012,8,3,64,6,0,0,0,0,RECOVERED,997,86d6378,,0
+e2c_ucb-random-r0-013-p10,random,10,2,mixed,8,202013,8,7,1024,10,0,0,0,0,RECOVERED,919,86d6378,,0
+e2c_ucb-random-r0-014-p11,random,11,3,mixed,4,303014,8,0,0,11,0,0,0,0,PANIC,657,86d6378,,0
+e2c_ucb-random-r0-015-p12,random,12,1,mixed,8,101015,8,0,0,12,0,0,0,0,PANIC,573,86d6378,,0
+e2c_ucb-random-r1-000-p10,random,10,2,mixed,4,101000,8,8,1024,10,0,0,0,0,RECOVERED,938,86d6378,,1
+e2c_ucb-random-r1-001-p9,random,9,2,mixed,8,202001,8,4,512,9,0,0,0,0,RECOVERED,995,86d6378,,1
+e2c_ucb-random-r1-002-p10,random,10,2,mixed,4,303002,8,6,1024,10,0,0,0,0,RECOVERED,955,86d6378,,1
+e2c_ucb-random-r1-003-p10,random,10,2,mixed,8,101003,8,3,1024,10,0,0,0,0,RECOVERED,947,86d6378,,1
+e2c_ucb-random-r1-004-p4,random,4,1,mixed,4,202004,8,3,16,4,0,0,0,0,RECOVERED,1027,86d6378,,1
+e2c_ucb-random-r1-005-p8,random,8,1,mixed,8,303005,8,3,256,8,0,0,0,0,RECOVERED,875,86d6378,,1
+e2c_ucb-random-r1-006-p5,random,5,1,mixed,4,101006,8,1,32,5,0,0,0,0,RECOVERED,935,86d6378,,1
+e2c_ucb-random-r1-007-p4,random,4,1,mixed,8,202007,8,0,0,,0,0,0,0,RECOVERED,975,86d6378,,1
+e2c_ucb-random-r1-008-p12,random,12,1,mixed,4,303008,8,0,0,12,0,0,0,0,PANIC,557,86d6378,,1
+e2c_ucb-random-r1-009-p7,random,7,1,mixed,8,101009,8,3,128,7,0,0,0,0,RECOVERED,947,86d6378,,1
+e2c_ucb-random-r1-010-p2,random,2,1,mixed,4,202010,8,1,32772,2 15,0,0,0,0,RECOVERED,935,86d6378,,1
+e2c_ucb-random-r1-011-p6,random,6,1,mixed,8,303011,8,2,64,6,0,0,0,0,RECOVERED,914,86d6378,,1
+e2c_ucb-random-r1-012-p1,random,1,1,mixed,4,101012,8,11,49246,1 2 3 4 6 14 15,0,0,0,0,RECOVERED,1478,86d6378,,1
+e2c_ucb-random-r1-013-p4,random,4,1,mixed,8,202013,8,1,16,4,0,0,0,0,RECOVERED,994,86d6378,,1
+e2c_ucb-random-r1-014-p6,random,6,1,mixed,4,303014,8,2,64,6,0,0,0,0,RECOVERED,975,86d6378,,1
+e2c_ucb-random-r1-015-p3,random,3,1,mixed,8,101015,8,2,32776,3 15,0,0,0,0,RECOVERED,954,86d6378,,1
+e2c_ucb-coverage-r0-000-p4,coverage,4,1,mixed,4,101000,8,3,16,4,0,0,0,0,RECOVERED,955,86d6378,,0
+e2c_ucb-coverage-r0-001-p9,coverage,9,2,mixed,8,202001,8,4,512,9,0,0,0,0,RECOVERED,1035,86d6378,,0
+e2c_ucb-coverage-r0-002-p2,coverage,2,1,mixed,4,303002,8,2,32772,2 15,0,0,0,0,RECOVERED,1056,86d6378,,0
+e2c_ucb-coverage-r0-003-p3,coverage,3,1,mixed,8,101003,8,1,8,3,0,0,0,0,RECOVERED,1036,86d6378,,0
+e2c_ucb-coverage-r0-004-p10,coverage,10,2,mixed,4,202004,8,9,1024,10,0,0,0,0,RECOVERED,1016,86d6378,,0
+e2c_ucb-coverage-r0-005-p5,coverage,5,1,mixed,8,303005,8,0,0,,0,0,0,0,RECOVERED,935,86d6378,,0
+e2c_ucb-coverage-r0-006-p7,coverage,7,1,mixed,4,101006,8,9,384,7 8,0,0,0,0,RECOVERED,907,86d6378,,0
+e2c_ucb-coverage-r0-007-p5,coverage,5,1,mixed,8,202007,8,0,0,,0,0,0,0,RECOVERED,987,86d6378,,0
+e2c_ucb-coverage-r0-008-p6,coverage,6,1,mixed,4,303008,8,1,64,6,0,0,0,0,RECOVERED,915,86d6378,,0
+e2c_ucb-coverage-r0-009-p5,coverage,5,1,mixed,8,101009,8,0,0,,0,0,0,0,RECOVERED,935,86d6378,,0
+e2c_ucb-coverage-r0-010-p12,coverage,12,1,mixed,4,202010,8,0,0,12,0,0,0,0,PANIC,577,86d6378,,0
+e2c_ucb-coverage-r0-011-p11,coverage,11,3,mixed,8,303011,8,0,0,11,0,0,0,0,PANIC,657,86d6378,,0
+e2c_ucb-coverage-r0-012-p1,coverage,1,1,mixed,4,101012,8,11,49246,1 2 3 4 6 14 15,0,0,0,0,RECOVERED,895,86d6378,,0
+e2c_ucb-coverage-r0-013-p5,coverage,5,1,mixed,8,202013,8,1,32,5,0,0,0,0,RECOVERED,1015,86d6378,,0
+e2c_ucb-coverage-r0-014-p6,coverage,6,1,mixed,4,303014,8,2,64,6,0,0,0,0,RECOVERED,955,86d6378,,0
+e2c_ucb-coverage-r0-015-p1,coverage,1,1,mixed,8,101015,8,8,49214,1 2 3 4 5 14 15,0,0,0,0,RECOVERED,967,86d6378,,0
+e2c_ucb-coverage-r1-000-p1,coverage,1,1,mixed,4,101000,8,12,32862,1 2 3 4 6 15,0,0,0,0,RECOVERED,895,86d6378,,1
+e2c_ucb-coverage-r1-001-p5,coverage,5,1,mixed,8,202001,8,1,32,5,0,0,0,0,RECOVERED,975,86d6378,,1
+e2c_ucb-coverage-r1-002-p10,coverage,10,2,mixed,4,303002,8,6,1024,10,0,0,0,0,RECOVERED,975,86d6378,,1
+e2c_ucb-coverage-r1-003-p7,coverage,7,1,mixed,8,101003,8,2,384,7 8,0,0,0,0,RECOVERED,998,86d6378,,1
+e2c_ucb-coverage-r1-004-p11,coverage,11,3,mixed,4,202004,8,0,0,11,0,0,0,0,PANIC,734,86d6378,,1
+e2c_ucb-coverage-r1-005-p9,coverage,9,2,mixed,8,303005,8,4,512,9,0,0,0,0,RECOVERED,1036,86d6378,,1
+e2c_ucb-coverage-r1-006-p12,coverage,12,1,mixed,4,101006,8,0,0,12,0,0,0,0,PANIC,634,86d6378,,1
+e2c_ucb-coverage-r1-007-p1,coverage,1,1,mixed,8,202007,8,6,32846,1 2 3 6 15,0,0,0,0,RECOVERED,975,86d6378,,1
+e2c_ucb-coverage-r1-008-p11,coverage,11,3,mixed,4,303008,8,0,0,11,0,0,0,0,PANIC,673,86d6378,,1
+e2c_ucb-coverage-r1-009-p4,coverage,4,1,mixed,8,101009,8,0,0,,0,0,0,0,RECOVERED,995,86d6378,,1
+e2c_ucb-coverage-r1-010-p10,coverage,10,2,mixed,4,202010,8,5,1024,10,0,0,0,0,RECOVERED,975,86d6378,,1
+e2c_ucb-coverage-r1-011-p4,coverage,4,1,mixed,8,303011,8,2,16,4,0,0,0,0,RECOVERED,935,86d6378,,1
+e2c_ucb-coverage-r1-012-p7,coverage,7,1,mixed,4,101012,8,3,384,7 8,0,0,0,0,RECOVERED,955,86d6378,,1
+e2c_ucb-coverage-r1-013-p8,coverage,8,1,mixed,8,202013,8,1,256,8,0,0,0,0,RECOVERED,935,86d6378,,1
+e2c_ucb-coverage-r1-014-p4,coverage,4,1,mixed,4,303014,8,2,16,4,0,0,0,0,RECOVERED,895,86d6378,,1
+e2c_ucb-coverage-r1-015-p8,coverage,8,1,mixed,8,101015,8,3,256,8,0,0,0,0,RECOVERED,854,86d6378,,1
+e2c_ucb-ucb-r0-000-p1,ucb,1,1,mixed,4,101000,8,12,32862,1 2 3 4 6 15,0,0,0,0,RECOVERED,895,86d6378,,0
+e2c_ucb-ucb-r0-001-p12,ucb,12,1,mixed,8,202001,8,0,0,12,0,0,0,0,PANIC,634,86d6378,,0
+e2c_ucb-ucb-r0-002-p2,ucb,2,1,mixed,4,303002,8,2,32772,2 15,0,0,0,0,RECOVERED,915,86d6378,,0
+e2c_ucb-ucb-r0-003-p10,ucb,10,2,mixed,8,101003,8,3,1024,10,0,0,0,0,RECOVERED,948,86d6378,,0
+e2c_ucb-ucb-r0-004-p7,ucb,7,1,mixed,4,202004,8,5,384,7 8,0,0,0,0,RECOVERED,876,86d6378,,0
+e2c_ucb-ucb-r0-005-p8,ucb,8,1,mixed,8,303005,8,3,256,8,0,0,0,0,RECOVERED,916,86d6378,,0
+e2c_ucb-ucb-r0-006-p4,ucb,4,1,mixed,4,101006,8,3,16,4,0,0,0,0,RECOVERED,977,86d6378,,0
+e2c_ucb-ucb-r0-007-p3,ucb,3,1,mixed,8,202007,8,0,0,,0,0,0,0,RECOVERED,895,86d6378,,0
+e2c_ucb-ucb-r0-008-p11,ucb,11,3,mixed,4,303008,8,0,0,11,0,0,0,0,PANIC,673,86d6378,,0
+e2c_ucb-ucb-r0-009-p9,ucb,9,2,mixed,8,101009,8,6,512,9,0,0,0,0,RECOVERED,975,86d6378,,0
+e2c_ucb-ucb-r0-010-p5,ucb,5,1,mixed,4,202010,8,1,32,5,0,0,0,0,RECOVERED,995,86d6378,,0
+e2c_ucb-ucb-r0-011-p6,ucb,6,1,mixed,8,303011,8,2,64,6,0,0,0,0,RECOVERED,935,86d6378,,0
+e2c_ucb-ucb-r0-012-p1,ucb,1,1,mixed,4,101012,8,11,49246,1 2 3 4 6 14 15,0,0,0,0,RECOVERED,1016,86d6378,,0
+e2c_ucb-ucb-r0-013-p1,ucb,1,1,mixed,8,202013,8,7,32798,1 2 3 4 15,0,0,0,0,RECOVERED,895,86d6378,,0
+e2c_ucb-ucb-r0-014-p7,ucb,7,1,mixed,4,303014,8,8,384,7 8,0,0,0,0,RECOVERED,794,86d6378,,0
+e2c_ucb-ucb-r0-015-p1,ucb,1,1,mixed,8,101015,8,8,49214,1 2 3 4 5 14 15,0,0,0,0,RECOVERED,955,86d6378,,0
+e2c_ucb-ucb-r1-000-p3,ucb,3,1,mixed,4,101000,8,3,32776,3 15,0,0,0,0,RECOVERED,898,86d6378,,1
+e2c_ucb-ucb-r1-001-p7,ucb,7,1,mixed,8,202001,8,3,384,7 8,0,0,0,0,RECOVERED,794,86d6378,,1
+e2c_ucb-ucb-r1-002-p1,ucb,1,1,mixed,4,303002,8,11,49246,1 2 3 4 6 14 15,0,0,0,0,RECOVERED,814,86d6378,,1
+e2c_ucb-ucb-r1-003-p2,ucb,2,1,mixed,8,101003,8,0,0,,0,0,0,0,RECOVERED,918,86d6378,,1
+e2c_ucb-ucb-r1-004-p8,ucb,8,1,mixed,4,202004,8,3,256,8,0,0,0,0,RECOVERED,753,86d6378,,1
+e2c_ucb-ucb-r1-005-p12,ucb,12,1,mixed,8,303005,8,0,0,12,0,0,0,0,PANIC,573,86d6378,,1
+e2c_ucb-ucb-r1-006-p10,ucb,10,2,mixed,4,101006,8,11,1024,10,0,0,0,0,RECOVERED,874,86d6378,,1
+e2c_ucb-ucb-r1-007-p5,ucb,5,1,mixed,8,202007,8,0,0,,0,0,0,0,RECOVERED,866,86d6378,,1
+e2c_ucb-ucb-r1-008-p4,ucb,4,1,mixed,4,303008,8,1,16,4,0,0,0,0,RECOVERED,1136,86d6378,,1
+e2c_ucb-ucb-r1-009-p6,ucb,6,1,mixed,8,101009,8,0,0,,0,0,0,0,RECOVERED,938,86d6378,,1
+e2c_ucb-ucb-r1-010-p9,ucb,9,2,mixed,4,202010,8,5,512,9,0,0,0,0,RECOVERED,854,86d6378,,1
+e2c_ucb-ucb-r1-011-p11,ucb,11,3,mixed,8,303011,8,0,0,11,0,0,0,0,PANIC,653,86d6378,,1
+e2c_ucb-ucb-r1-012-p1,ucb,1,1,mixed,4,101012,8,11,49246,1 2 3 4 6 14 15,0,0,0,0,RECOVERED,834,86d6378,,1
+e2c_ucb-ucb-r1-013-p3,ucb,3,1,mixed,8,202013,8,1,32776,3 15,0,0,0,0,RECOVERED,834,86d6378,,1
+e2c_ucb-ucb-r1-014-p7,ucb,7,1,mixed,4,303014,8,8,384,7 8,0,0,0,0,RECOVERED,826,86d6378,,1
+e2c_ucb-ucb-r1-015-p1,ucb,1,1,mixed,8,101015,8,8,49214,1 2 3 4 5 14 15,0,0,0,0,RECOVERED,846,86d6378,,1
