@@ -1,0 +1,35 @@
+{
+  "commit": "9f6839b",
+  "base": "D:\\OS-26Fall-FDU\\\u64cd\u4f5c\u7cfb\u7edf\u7ade\u8d5b\\faultlens\\build\\variants\\hardened\\fs.img",
+  "cases": {
+    "clean": {
+      "ok": true,
+      "errors": []
+    },
+    "bitmap_leak": {
+      "ok": false,
+      "errors": [
+        "allocated data block 1009 is not referenced (leak)"
+      ]
+    },
+    "nlink_mismatch": {
+      "ok": false,
+      "errors": [
+        "inode 2: nlink=2 but 1 dir links"
+      ]
+    },
+    "bad_dirent": {
+      "ok": false,
+      "errors": [
+        "dir /: entry '.' -> inode 9999 out of range"
+      ]
+    }
+  },
+  "expect": {
+    "clean": true,
+    "bitmap_leak": false,
+    "nlink_mismatch": false,
+    "bad_dirent": false
+  },
+  "pass": true
+}
