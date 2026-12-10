@@ -1,3 +1,0 @@
-$ fi_run run pipe 1 6 4 22007 6
-FI_ARMED workload=pipe model=1 point=6 rate=4 seed=22007 iters=6
-FI_RESULT {"model":1,"point":6,"rate":4,"seed":22007,"seq":2,"injections":2,"ep_bitmap":64,"kalloc_pages":201,"kalloc_base":201,"disk_errors":0}

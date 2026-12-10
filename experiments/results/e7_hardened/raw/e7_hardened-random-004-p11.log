@@ -1,9 +1,0 @@
-$ fi_run run file 3 11 32 5004 8
-FI_ARMED workload=file model=3 point=11 rate=32 seed=5004 iters=8
-fi: disk I/O error, retry 1/2 block=6
-fi: disk I/O error, retry 1/2 block=6
-fi: disk I/O error, retry 1/2 block=3
-fi: disk I/O error, retry 1/2 block=5
-fi: disk I/O error, retry 1/2 block=2
-fi: disk I/O error, retry 1/2 block=2
-FI_RESULT {"model":3,"point":11,"rate":32,"seed":5004,"seq":6,"injections":6,"ep_bitmap":2048,"kalloc_pages":201,"kalloc_base":201,"disk_errors":6}

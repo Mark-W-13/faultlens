@@ -1,3 +1,0 @@
-$ fi_run run exec 1 1 8 303017 8
-FI_ARMED workload=exec model=1 point=1 rate=8 seed=303017 iters=8
-FI_RESULT {"model":1,"point":1,"rate":8,"seed":303017,"seq":8,"injections":8,"ep_bitmap":49214,"kalloc_pages":201,"kalloc_base":201,"disk_errors":0}

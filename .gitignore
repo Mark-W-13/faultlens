@@ -33,8 +33,11 @@ third_party/xv6-riscv/user/*.sym
 
 # Experiment raw outputs (keep configs & summaries)
 experiments/results/raw/
+experiments/results/**/raw/
 experiments/results/*.log
+experiments/results/**/*.log
 experiments/results/*.tmp
+experiments/results/**/*.tmp
 experiments/results/qemu-*.out
 experiments/results/*.csv.tmp
 

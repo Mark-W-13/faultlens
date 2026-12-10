@@ -1,5 +1,0 @@
-$ fi_run run file 3 11 1 779 8
-FI_ARMED workload=file model=3 point=11 rate=1 seed=779 iters=8
-fi: disk I/O error, retry 1/2 block=3
-fi: disk I/O error, retry 2/2 block=3
-panic: fi: persistent disk I/O error

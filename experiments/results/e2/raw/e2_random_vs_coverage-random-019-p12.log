@@ -1,3 +1,0 @@
-$ fi_run run file 1 12 8 202019 8
-FI_ARMED workload=file model=1 point=12 rate=8 seed=202019 iters=8
-panic: bget: no buffers

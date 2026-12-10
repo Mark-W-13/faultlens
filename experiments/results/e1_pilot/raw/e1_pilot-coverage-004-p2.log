@@ -1,3 +1,0 @@
-$ fi_run run alloc 1 2 4 11004 6
-FI_ARMED workload=alloc model=1 point=2 rate=4 seed=11004 iters=6
-FI_RESULT {"model":1,"point":2,"rate":4,"seed":11004,"seq":1,"injections":1,"ep_bitmap":32772,"kalloc_pages":201,"kalloc_base":201,"disk_errors":0}

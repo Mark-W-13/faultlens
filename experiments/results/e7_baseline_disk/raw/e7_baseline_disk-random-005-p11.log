@@ -1,3 +1,0 @@
-$ fi_run run file 3 11 1 5005 8
-FI_ARMED workload=file model=3 point=11 rate=1 seed=5005 iters=8
-panic: virtio_disk_intr status
