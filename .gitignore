@@ -1,0 +1,69 @@
+# ===== FaultLens =====
+# Build outputs
+build/
+out/
+dist/
+*.o
+*.d
+*.a
+*.so
+*.elf
+*.bin
+*.img
+*.iso
+*.map
+
+# xv6 build artifacts (in-tree builds)
+third_party/xv6-riscv/kernel/kernel
+third_party/xv6-riscv/kernel/kernel.asm
+third_party/xv6-riscv/kernel/kernel.sym
+third_party/xv6-riscv/fs.img
+third_party/xv6-riscv/user/_*
+third_party/xv6-riscv/mkfs/mkfs
+third_party/xv6-riscv/*.o
+third_party/xv6-riscv/*.d
+third_party/xv6-riscv/kernel/*.o
+third_party/xv6-riscv/kernel/*.d
+third_party/xv6-riscv/kernel/*.asm
+third_party/xv6-riscv/kernel/*.sym
+third_party/xv6-riscv/user/*.o
+third_party/xv6-riscv/user/*.d
+third_party/xv6-riscv/user/*.asm
+third_party/xv6-riscv/user/*.sym
+
+# Experiment raw outputs (keep configs & summaries)
+experiments/results/raw/
+experiments/results/*.log
+experiments/results/*.tmp
+experiments/results/qemu-*.out
+experiments/results/*.csv.tmp
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local secrets / env
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local notes (private, not part of deliverable)
+notes/private/
+*.local.md
