@@ -124,7 +124,7 @@ python3 src/host/analyze.py --input experiments/results/e2 \
     --out experiments/results/e2/analysis
 ```
 
-> MVP 已完成并跑通：E0 基线、E2/E2b 随机 vs 覆盖引导、E4 安全矩阵、E6 开销、E7 磁盘加固 before/after、E8 契约 oracle、E9 bget 自然耗尽 before/after。
+> MVP 已完成并跑通：E0 基线、E2/E2b/E2c 随机 vs 覆盖引导 vs UCB、E4 安全矩阵、E6 开销、E7 磁盘加固 before/after、E8 契约 oracle、E9 bget 自然耗尽 before/after。
 > 当前提交是 2026-12-24 截止前的可运行版本；未完成项在 `docs/05-测试与实验.md`、`docs/06-安全与鲁棒性.md` 中明确标注。
 
 ## 4. 仓库结构
@@ -162,6 +162,8 @@ faultlens/
 
 覆盖引导用约 54% 的注入覆盖更多错误路径，并命中 random 未命中的 `EP_COPYOUT_PARTIAL`。
 控制变量 E2b（固定 `workload=mixed`）同样得到 14 EP/73 inj vs 13 EP/118 inj，方向一致，排除了 workload 组合的混淆。
+
+但 **E2c 多副本（3 策略 × 2 reps × 16 runs）没有复现这个效率优势**：三种策略都达到 14 EP，注入次数 random 90、coverage 98、UCB 136。因此这里把它作为**负结果**报告：覆盖反馈能帮助更早发现 rare EP，但不能宣称稳定的注入效率优势；调度器仍需改进。
 
 ![覆盖增长](experiments/results/e2/analysis/coverage_cumulative.png)
 

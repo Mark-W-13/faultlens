@@ -15,6 +15,7 @@ results/    汇总 CSV/JSON/图表（入库）；*/raw/ 原始串口日志（git
 | E1 | 小规模 pilot | `configs/e1_pilot.json` | 完成（runner / 点覆盖验证） |
 | E2 | 随机 vs 覆盖引导 | `configs/e2_random_vs_coverage.json` | 完成，24 runs/策略 |
 | E2b | 控制变量（固定 mixed） | `configs/e2b_controlled.json` | 完成，14/73 vs 13/118 |
+| E2c | 多副本 + UCB | `configs/e2c_ucb.json` | 完成，三策略均 14 EP；90/98/136 注入（负结果） |
 | E3 | 故障模型对比 | 由 E2 按 model 汇总 | 完成（见 docs/05） |
 | E4 | 安全/鲁棒性矩阵 | `src/host/security_test.py` | 完成，6/6 PASS |
 | E5 | 确定性重复 | `configs/e5_repeat.json` | 完成，6/6 一致 |
