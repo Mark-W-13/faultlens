@@ -264,13 +264,18 @@ def main() -> int:
         for i in range(max_runs):
             point = choose_point(strategy, covered, points, rng)
             model = POINT_MODEL[point] if strategy != "baseline" else 0
-            if strategy == "baseline":
+            if cfg.get("fixed_workload"):
+                workload = str(cfg["fixed_workload"])
+            elif strategy == "baseline":
                 wl = cfg.get("workloads", ["alloc", "exec", "file", "pipe", "mixed"])
                 workload = wl[i % len(wl)]
             else:
                 workload = choose_workload(point, i)
             rate = rates[i % len(rates)]
-            seed = seeds[i % len(seeds)] * 1000 + i
+            if cfg.get("fixed_seed"):
+                seed = seeds[0]
+            else:
+                seed = seeds[i % len(seeds)] * 1000 + i
             run_id = f"{cfg['name']}-{strategy}-{i:03d}-p{point}"
 
             row = run_one(cfg, point, model, workload, rate, seed, iters, raw_dir, run_id)

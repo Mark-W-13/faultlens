@@ -29,4 +29,12 @@ if ((${#need[@]})); then
 fi
 
 echo
+if python3 -c "import matplotlib" >/dev/null 2>&1; then
+  echo "OK   python3-matplotlib $(python3 -c 'import matplotlib; print(matplotlib.__version__)')"
+else
+  echo "OPT  python3-matplotlib 未安装；make plots 需要它："
+  echo "     sudo apt-get install -y python3-matplotlib"
+fi
+
+echo
 echo "依赖检查通过。仓库根目录：$ROOT"

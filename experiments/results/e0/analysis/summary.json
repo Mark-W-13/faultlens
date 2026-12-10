@@ -1,0 +1,40 @@
+{
+  "runs": 10,
+  "strategies": {
+    "baseline": {
+      "runs": 10,
+      "unique_eps": [],
+      "unique_ep_count": 0,
+      "cumulative_coverage": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "outcomes": {
+        "RECOVERED": 10
+      },
+      "injections": 0,
+      "recovered": 10,
+      "panic": 0,
+      "leak": 0,
+      "hang": 0,
+      "error": 0
+    }
+  },
+  "models": {
+    "0": {
+      "runs": 10,
+      "outcomes": {
+        "RECOVERED": 10
+      },
+      "unique_eps": []
+    }
+  }
+}

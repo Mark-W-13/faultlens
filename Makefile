@@ -4,7 +4,7 @@ XV6 := $(ROOT)/third_party/xv6-riscv
 TOOLPREFIX ?= riscv64-linux-gnu-
 JOBS ?= $(shell nproc 2>/dev/null || echo 4)
 
-.PHONY: all setup build run test clean exp plots patches help
+.PHONY: all setup build variants run test clean exp plots patches security overhead help
 
 all: build
 
@@ -14,8 +14,11 @@ help:
 	@echo "  make build    构建 xv6 + FaultLens"
 	@echo "  make run      QEMU 启动（交互）"
 	@echo "  make test     运行 smoke/回归测试"
+	@echo "  make variants 构建 hardened/baseline-disk/no-fi 三个变体"
 	@echo "  make exp      运行实验（CONFIG=...）"
 	@echo "  make plots    生成图表"
+	@echo "  make security 运行安全/鲁棒性矩阵"
+	@echo "  make overhead 运行注入层开销测试"
 	@echo "  make patches  导出相对 xv6 baseline 的补丁"
 	@echo "  make clean    清理构建产物"
 
@@ -24,6 +27,11 @@ setup:
 
 build:
 	bash scripts/build.sh
+
+variants:
+	bash scripts/build_variant.sh hardened
+	FI_DISK_HARDEN=0 bash scripts/build_variant.sh baseline-disk
+	FI_ENABLE=0 bash scripts/build_variant.sh no-fi
 
 run: build
 	bash scripts/run.sh
@@ -35,7 +43,13 @@ exp:
 	bash scripts/exp.sh "$(CONFIG)"
 
 plots:
-	python3 src/host/analyze.py --input experiments/results --plots
+	bash scripts/plots.sh
+
+security:
+	python3 src/host/security_test.py
+
+overhead:
+	python3 src/host/overhead_test.py
 
 patches:
 	bash scripts/export_patches.sh

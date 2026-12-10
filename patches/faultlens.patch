@@ -1,0 +1,1332 @@
+diff --git a/third_party/xv6-riscv/Makefile b/third_party/xv6-riscv/Makefile
+index a26f3db..15371f2 100644
+--- a/third_party/xv6-riscv/Makefile
++++ b/third_party/xv6-riscv/Makefile
+@@ -28,7 +28,9 @@ OBJS = \
+   $K/sysfile.o \
+   $K/kernelvec.o \
+   $K/plic.o \
+-  $K/virtio_disk.o
++  $K/virtio_disk.o \
++  $K/fi.o \
++  $K/sysfi.o
+ 
+ # riscv64-unknown-elf- or riscv64-linux-gnu-
+ # perhaps in /opt/riscv/bin
+@@ -64,6 +66,13 @@ OBJDUMP = $(TOOLPREFIX)objdump
+ DETFLAGS = -ffile-prefix-map=$(CURDIR)=.
+ 
+ CFLAGS = -Wall -Werror -Wno-unknown-attributes -O -fno-omit-frame-pointer -ggdb -gdwarf-2
++
++# FaultLens build switches. FI_ENABLE=0 produces a baseline-like kernel with
++# the injector compiled out; FI_DISK_HARDEN=0 reproduces the original panic on
++# the first injected disk error (used for before/after experiments).
++FI_ENABLE ?= 1
++FI_DISK_HARDEN ?= 1
++CFLAGS += -DFI_ENABLE=$(FI_ENABLE) -DFI_DISK_HARDEN=$(FI_DISK_HARDEN)
+ CFLAGS += $(DETFLAGS)
+ CFLAGS += -march=rv64gc
+ CFLAGS += -std=gnu99
+@@ -151,6 +160,7 @@ UPROGS=\
+ 	$U/_forphan\
+ 	$U/_dorphan\
+ 	$U/_sync\
++	$U/_fi_run\
+ 
+ fs.img: mkfs/mkfs README $(UPROGS)
+ 	mkfs/mkfs fs.img README $(UPROGS)
+diff --git a/third_party/xv6-riscv/kernel/bio.c b/third_party/xv6-riscv/kernel/bio.c
+index 9738804..49eee22 100644
+--- a/third_party/xv6-riscv/kernel/bio.c
++++ b/third_party/xv6-riscv/kernel/bio.c
+@@ -43,6 +43,7 @@ binit(void)
+   bcache.head.prev = &bcache.head;
+   bcache.head.next = &bcache.head;
+   for (b = bcache.buf; b < bcache.buf + NBUF; b++) {
++    b->disk_err = 0;
+     b->next = bcache.head.next;
+     b->prev = &bcache.head;
+     initsleeplock(&b->lock, "buffer");
+@@ -59,6 +60,11 @@ bget(uint dev, uint blockno)
+ {
+   struct buf *b;
+ 
++  if (fi_should_fail(FI_PT_BGET_NOBUF)) {
++    fi_hit(EP_BGET_NOBUF);
++    panic("bget: no buffers");
++  }
++
+   acquire(&bcache.lock);
+ 
+   // Is the block already cached?
+@@ -84,6 +90,7 @@ bget(uint dev, uint blockno)
+       return b;
+     }
+   }
++  fi_hit(EP_BGET_NOBUF);
+   panic("bget: no buffers");
+ }
+ 
+diff --git a/third_party/xv6-riscv/kernel/buf.h b/third_party/xv6-riscv/kernel/buf.h
+index 75a6003..ad91c7f 100644
+--- a/third_party/xv6-riscv/kernel/buf.h
++++ b/third_party/xv6-riscv/kernel/buf.h
+@@ -1,6 +1,7 @@
+ struct buf {
+-  int valid; // has data been read from disk?
+-  int disk;  // does disk "own" buf?
++  int valid;    // has data been read from disk?
++  int disk;     // does disk "own" buf?
++  int disk_err; // set by the interrupt handler on an I/O error
+   uint dev;
+   uint blockno;
+   struct sleeplock lock;
+diff --git a/third_party/xv6-riscv/kernel/defs.h b/third_party/xv6-riscv/kernel/defs.h
+index 0ae6896..258c4ef 100644
+--- a/third_party/xv6-riscv/kernel/defs.h
++++ b/third_party/xv6-riscv/kernel/defs.h
+@@ -10,6 +10,22 @@ struct sleeplock;
+ struct stat;
+ struct superblock;
+ 
++// fi.c
++#include "fi.h"
++void            fi_init(void);
++int             fi_arm(int, int, int, uint64);
++void            fi_reset(void);
++int             fi_should_fail(int);
++int             fi_copy_should_fail(int, uint64, uint64*);
++uint64          fi_random_below(uint64);
++void            fi_hit(int);
++void            fi_suspend(void);
++void            fi_resume(void);
++void            fi_disk_error(void);
++void            fi_kalloc_account(int);
++void            fi_get_stats(struct fi_stats*);
++uint64          sys_fi(void);
++
+ // bio.c
+ void            binit(void);
+ struct buf*     bread(uint, uint);
+diff --git a/third_party/xv6-riscv/kernel/exec.c b/third_party/xv6-riscv/kernel/exec.c
+index 8c9673f..8e0236e 100644
+--- a/third_party/xv6-riscv/kernel/exec.c
++++ b/third_party/xv6-riscv/kernel/exec.c
+@@ -53,8 +53,15 @@ kexec(char *path, char **argv)
+   if (elf.magic != ELF_MAGIC)
+     goto bad;
+ 
+-  if ((pagetable = proc_pagetable(p)) == 0)
++  if ((pagetable = proc_pagetable(p)) == 0) {
++    fi_hit(EP_ALLOCPROC_PAGETABLE);
+     goto bad;
++  }
++
++  if (fi_should_fail(FI_PT_EXEC_LOADSEG)) {
++    fi_hit(EP_EXEC_LOADSEG);
++    goto bad;
++  }
+ 
+   // Load program into memory.
+   for (i = 0, off = elf.phoff; i < elf.phnum; i++, off += sizeof(ph)) {
+@@ -70,11 +77,15 @@ kexec(char *path, char **argv)
+       goto bad;
+     uint64 sz1;
+     if ((sz1 = uvmalloc(pagetable, sz, ph.vaddr + ph.memsz,
+-                        flags2perm(ph.flags))) == 0)
++                        flags2perm(ph.flags))) == 0) {
++      fi_hit(EP_EXEC_LOADSEG);
+       goto bad;
++    }
+     sz = sz1;
+-    if (loadseg(pagetable, ph.vaddr, ip, ph.off, ph.filesz) < 0)
++    if (loadseg(pagetable, ph.vaddr, ip, ph.off, ph.filesz) < 0) {
++      fi_hit(EP_EXEC_LOADSEG);
+       goto bad;
++    }
+   }
+   iunlockput(ip);
+   end_op();
+@@ -89,8 +100,10 @@ kexec(char *path, char **argv)
+   sz = PGROUNDUP(sz);
+   uint64 sz1;
+   if ((sz1 = uvmalloc(pagetable, sz, sz + (USERSTACK + 1) * PGSIZE, PTE_W)) ==
+-      0)
++      0) {
++    fi_hit(EP_EXEC_LOADSEG);
+     goto bad;
++  }
+   sz = sz1;
+   uvmclear(pagetable, sz - (USERSTACK + 1) * PGSIZE);
+   sp = sz;
+diff --git a/third_party/xv6-riscv/kernel/fi.c b/third_party/xv6-riscv/kernel/fi.c
+new file mode 100644
+index 0000000..3a63db3
+--- /dev/null
++++ b/third_party/xv6-riscv/kernel/fi.c
+@@ -0,0 +1,308 @@
++// FaultLens kernel-side fault injector.
++//
++// Design notes:
++// - A single global lock protects the injector state. Hooks are short and do
++//   not allocate, so the lock is held only for a few instructions.
++// - The PRNG is deterministic (xorshift64*), so a (seed, workload, config)
++//   triple reproduces the same injection sequence on a single-hart run.
++// - fi_should_fail() is called very often (every kalloc, every copyin/out
++//   call). When the injector is not armed it returns immediately without
++//   taking the lock.
++#include "types.h"
++#include "param.h"
++#include "memlayout.h"
++#include "spinlock.h"
++#include "riscv.h"
++#include "defs.h"
++#include "fi.h"
++
++#define FI_DEFAULT_MAX_INJ 100000
++
++static struct {
++  struct spinlock lock;
++  int ready;
++  int suspend;
++  int model;
++  int point;
++  int rate;
++  int max_inj;
++  uint64 seed;
++  uint64 rng;
++  uint64 seq;
++  uint64 injections;
++  uint64 ep_bitmap;
++  uint64 ep_hits[EP_MAX];
++  uint64 kalloc_pages;
++  uint64 kalloc_base;
++  uint64 disk_errors;
++  struct fi_point_stat points[FI_PT_MAX];
++} fi;
++
++static int
++fi_point_model(int pt)
++{
++  switch (pt) {
++  case FI_PT_KALLOC:
++  case FI_PT_ALLOCPROC_TRAPFRAME:
++  case FI_PT_ALLOCPROC_PAGETABLE:
++  case FI_PT_FORK_UVMCOPY:
++  case FI_PT_EXEC_LOADSEG:
++  case FI_PT_PIPEALLOC:
++  case FI_PT_FILEALLOC:
++  case FI_PT_OPEN_NAMEI:
++  case FI_PT_BGET_NOBUF:
++    return FI_MODEL_ALLOC;
++  case FI_PT_COPYIN:
++  case FI_PT_COPYOUT:
++    return FI_MODEL_COPY;
++  case FI_PT_DISK:
++    return FI_MODEL_DISK;
++  default:
++    return FI_MODEL_NONE;
++  }
++}
++
++// xorshift64*; caller must hold fi.lock.
++static uint64
++fi_rng_locked(void)
++{
++  uint64 x = fi.rng;
++  if (x == 0)
++    x = 0x9e3779b97f4a7c15UL;
++  x ^= x >> 12;
++  x ^= x << 25;
++  x ^= x >> 27;
++  fi.rng = x;
++  return x * 0x2545f4914f6cdd1dUL;
++}
++
++void
++fi_init(void)
++{
++  memset(&fi, 0, sizeof(fi));
++  initlock(&fi.lock, "fi");
++  fi.ready = 1;
++  fi.rng = 0x9e3779b97f4a7c15UL;
++}
++
++int
++fi_arm(int model, int point, int rate, uint64 seed)
++{
++#if !FI_ENABLE
++  (void)model;
++  (void)point;
++  (void)rate;
++  (void)seed;
++  return 0;
++#else
++  if (model < FI_MODEL_ALLOC || model > FI_MODEL_DISK)
++    return 0;
++  if (point < 0 || point >= FI_PT_MAX)
++    return 0;
++  if (point != FI_PT_ANY && fi_point_model(point) != model)
++    return 0;
++  if (rate <= 0)
++    rate = 1;
++
++  acquire(&fi.lock);
++  fi.model = model;
++  fi.point = point;
++  fi.rate = rate;
++  fi.max_inj = FI_DEFAULT_MAX_INJ;
++  fi.seed = seed;
++  fi.rng = seed ? seed : 0x9e3779b97f4a7c15UL;
++  fi.seq = 0;
++  fi.injections = 0;
++  fi.ep_bitmap = 0;
++  memset(fi.ep_hits, 0, sizeof(fi.ep_hits));
++  memset(fi.points, 0, sizeof(fi.points));
++  fi.disk_errors = 0;
++  fi.kalloc_base = fi.kalloc_pages;
++  release(&fi.lock);
++  return 1;
++#endif
++}
++
++void
++fi_reset(void)
++{
++  acquire(&fi.lock);
++  fi.model = FI_MODEL_NONE;
++  fi.point = FI_PT_ANY;
++  fi.rate = 1;
++  fi.max_inj = 0;
++  fi.seed = 0;
++  fi.rng = 0x9e3779b97f4a7c15UL;
++  fi.seq = 0;
++  fi.injections = 0;
++  fi.ep_bitmap = 0;
++  memset(fi.ep_hits, 0, sizeof(fi.ep_hits));
++  memset(fi.points, 0, sizeof(fi.points));
++  fi.disk_errors = 0;
++  fi.kalloc_base = fi.kalloc_pages;
++  release(&fi.lock);
++}
++
++int
++fi_should_fail(int pt)
++{
++  int pm;
++  uint64 r;
++
++#if !FI_ENABLE
++  (void)pt;
++  return 0;
++#endif
++
++  if (!fi.ready || fi.suspend || fi.model == FI_MODEL_NONE)
++    return 0;
++  if (pt <= 0 || pt >= FI_PT_MAX)
++    return 0;
++  pm = fi_point_model(pt);
++  if (pm != fi.model)
++    return 0;
++  if (fi.point != FI_PT_ANY && fi.point != pt)
++    return 0;
++
++  acquire(&fi.lock);
++  if (fi.max_inj > 0 && fi.injections >= (uint64)fi.max_inj) {
++    release(&fi.lock);
++    return 0;
++  }
++  fi.points[pt].calls++;
++  r = fi_rng_locked();
++  if ((r % (uint64)fi.rate) != 0) {
++    release(&fi.lock);
++    return 0;
++  }
++  fi.injections++;
++  fi.seq++;
++  fi.points[pt].injections++;
++  fi.points[pt].last_seq = fi.seq;
++  release(&fi.lock);
++  return 1;
++}
++
++uint64
++fi_random_below(uint64 n)
++{
++  uint64 r;
++  if (n == 0)
++    return 0;
++  acquire(&fi.lock);
++  r = fi_rng_locked();
++  release(&fi.lock);
++  return r % n;
++}
++
++// Decide whether a copyin/copyout call should fail partway, and where.
++// Returns 1 and sets *fail_at to the number of bytes to copy before failing.
++int
++fi_copy_should_fail(int is_out, uint64 len, uint64 *fail_at)
++{
++  uint64 at;
++
++  if (len == 0)
++    return 0;
++  if (!fi_should_fail(is_out ? FI_PT_COPYOUT : FI_PT_COPYIN))
++    return 0;
++
++  at = fi_random_below(len);
++  // Prefer a genuinely partial failure when the buffer is large enough.
++  if (len > 2 && at == 0)
++    at = 1;
++  *fail_at = at;
++  return 1;
++}
++
++void
++fi_suspend(void)
++{
++  if (!fi.ready)
++    return;
++  acquire(&fi.lock);
++  fi.suspend = 1;
++  release(&fi.lock);
++}
++
++void
++fi_resume(void)
++{
++  if (!fi.ready)
++    return;
++  acquire(&fi.lock);
++  fi.suspend = 0;
++  release(&fi.lock);
++}
++
++void
++fi_hit(int ep)
++{
++#if !FI_ENABLE
++  (void)ep;
++  return;
++#else
++  if (!fi.ready || ep <= 0 || ep >= EP_MAX)
++    return;
++  acquire(&fi.lock);
++  fi.ep_bitmap |= (1UL << ep);
++  fi.ep_hits[ep]++;
++  release(&fi.lock);
++#endif
++}
++
++void
++fi_disk_error(void)
++{
++#if !FI_ENABLE
++  return;
++#endif
++  if (!fi.ready)
++    return;
++  acquire(&fi.lock);
++  fi.disk_errors++;
++  release(&fi.lock);
++  fi_hit(EP_DISK_STATUS);
++}
++
++void
++fi_kalloc_account(int delta)
++{
++#if !FI_ENABLE
++  (void)delta;
++  return;
++#endif
++  if (!fi.ready)
++    return;
++  acquire(&fi.lock);
++  if (delta > 0)
++    fi.kalloc_pages++;
++  else if (fi.kalloc_pages > 0)
++    fi.kalloc_pages--;
++  release(&fi.lock);
++}
++
++void
++fi_get_stats(struct fi_stats *out)
++{
++  if (out == 0)
++    return;
++  memset(out, 0, sizeof(*out));
++  acquire(&fi.lock);
++  out->version = FI_STATS_VERSION;
++  out->seed = fi.seed;
++  out->rng = fi.rng;
++  out->model = fi.model;
++  out->point = fi.point;
++  out->rate = fi.rate;
++  out->max_inj = fi.max_inj;
++  out->seq = fi.seq;
++  out->injections = fi.injections;
++  out->ep_bitmap = fi.ep_bitmap;
++  memmove(out->ep_hits, fi.ep_hits, sizeof(fi.ep_hits));
++  out->kalloc_pages = fi.kalloc_pages;
++  out->kalloc_base = fi.kalloc_base;
++  out->disk_errors = fi.disk_errors;
++  memmove(out->points, fi.points, sizeof(fi.points));
++  release(&fi.lock);
++}
+diff --git a/third_party/xv6-riscv/kernel/fi.h b/third_party/xv6-riscv/kernel/fi.h
+new file mode 100644
+index 0000000..b9815b0
+--- /dev/null
++++ b/third_party/xv6-riscv/kernel/fi.h
+@@ -0,0 +1,112 @@
++// FaultLens public fault-injection interface.
++//
++// This header is shared by the kernel and by user-space test programs.
++// Keep it free of kernel-only types (spinlock, proc, ...).
++#ifndef FI_H
++#define FI_H
++
++#include "types.h"
++
++// Compile-time switch. The build system may pass -DFI_ENABLE=0 to produce
++// a baseline build whose hooks are compiled out.
++#ifndef FI_ENABLE
++#define FI_ENABLE 1
++#endif
++
++// Disk-error hardening: retry transient I/O errors instead of panicking on
++// the first one. Build with -DFI_DISK_HARDEN=0 to reproduce the baseline.
++#ifndef FI_DISK_HARDEN
++#define FI_DISK_HARDEN 1
++#endif
++
++#define FI_DISK_MAX_RETRY 3
++
++// Magic token required by fi_arm/fi_reset. It is not a security boundary
++// against a privileged attacker; it keeps accidental calls from arming the
++// injector. The real boundary is the compile-time FI_ENABLE switch.
++#define FI_MAGIC 0x46494c454e53UL // "FILENS"
++
++#define FI_STATS_VERSION 1
++
++// Fault models.
++enum fi_model {
++  FI_MODEL_NONE = 0,
++  FI_MODEL_ALLOC = 1, // memory allocation failure
++  FI_MODEL_COPY = 2,  // partial user copy failure
++  FI_MODEL_DISK = 3,  // block I/O error
++};
++
++// Fault points. FI_PT_ANY means "any point belonging to the armed model".
++enum fi_point {
++  FI_PT_ANY = 0,
++  FI_PT_KALLOC = 1,
++  FI_PT_ALLOCPROC_TRAPFRAME = 2,
++  FI_PT_ALLOCPROC_PAGETABLE = 3,
++  FI_PT_FORK_UVMCOPY = 4,
++  FI_PT_EXEC_LOADSEG = 5,
++  FI_PT_PIPEALLOC = 6,
++  FI_PT_FILEALLOC = 7,
++  FI_PT_OPEN_NAMEI = 8,
++  FI_PT_COPYIN = 9,
++  FI_PT_COPYOUT = 10,
++  FI_PT_DISK = 11,
++  FI_PT_BGET_NOBUF = 12,
++  FI_PT_MAX = 16,
++};
++
++// Error-path identifiers. Each fault point is associated with one or more
++// error handling branches; fi_hit() records that the branch actually ran.
++enum fi_ep {
++  EP_NONE = 0,
++  EP_KALLOC_FAIL = 1,
++  EP_ALLOCPROC_TRAPFRAME = 2,
++  EP_ALLOCPROC_PAGETABLE = 3,
++  EP_FORK_UVMCOPY = 4,
++  EP_EXEC_LOADSEG = 5,
++  EP_PIPEALLOC = 6,
++  EP_FILEALLOC = 7,
++  EP_OPEN_NAMEI = 8,
++  EP_COPYIN_PARTIAL = 9,
++  EP_COPYOUT_PARTIAL = 10,
++  EP_DISK_STATUS = 11,
++  EP_BGET_NOBUF = 12,
++  EP_SYSCALL_CONTRACT = 13,
++  EP_UVMALLOC = 14,
++  EP_FORK_ALLOC = 15,
++  EP_MAX = 32,
++};
++
++// System call operations for sys_fi.
++enum fi_op {
++  FI_OP_ARM = 0,
++  FI_OP_STATS = 1,
++  FI_OP_RESET = 2,
++  FI_OP_PING = 3,
++};
++
++struct fi_point_stat {
++  uint64 calls;      // how many times this point was reached
++  uint64 injections; // how many times a failure was injected here
++  uint64 hits;       // error-path hits attributed to this point
++  uint64 last_seq;   // last injection sequence number
++};
++
++struct fi_stats {
++  uint64 version;
++  uint64 seed;
++  uint64 rng;
++  int model;
++  int point;
++  int rate;
++  int max_inj;
++  uint64 seq;
++  uint64 injections;
++  uint64 ep_bitmap;
++  uint64 ep_hits[EP_MAX];
++  uint64 kalloc_pages;
++  uint64 kalloc_base;
++  uint64 disk_errors;
++  struct fi_point_stat points[FI_PT_MAX];
++};
++
++#endif // FI_H
+diff --git a/third_party/xv6-riscv/kernel/file.c b/third_party/xv6-riscv/kernel/file.c
+index 6002a3b..c179f3c 100644
+--- a/third_party/xv6-riscv/kernel/file.c
++++ b/third_party/xv6-riscv/kernel/file.c
+@@ -31,6 +31,11 @@ filealloc(void)
+ {
+   struct file *f;
+ 
++  if (fi_should_fail(FI_PT_FILEALLOC)) {
++    fi_hit(EP_FILEALLOC);
++    return 0;
++  }
++
+   acquire(&ftable.lock);
+   for (f = ftable.file; f < ftable.file + NFILE; f++) {
+     if (f->ref == 0) {
+@@ -40,6 +45,7 @@ filealloc(void)
+     }
+   }
+   release(&ftable.lock);
++  fi_hit(EP_FILEALLOC);
+   return 0;
+ }
+ 
+diff --git a/third_party/xv6-riscv/kernel/kalloc.c b/third_party/xv6-riscv/kernel/kalloc.c
+index 2fcec38..11484f1 100644
+--- a/third_party/xv6-riscv/kernel/kalloc.c
++++ b/third_party/xv6-riscv/kernel/kalloc.c
+@@ -60,6 +60,8 @@ kfree(void *pa)
+   r->next = kmem.freelist;
+   kmem.freelist = r;
+   release(&kmem.lock);
++
++  fi_kalloc_account(-1);
+ }
+ 
+ // Allocate one 4096-byte page of physical memory.
+@@ -70,13 +72,20 @@ kalloc(void)
+ {
+   struct run *r;
+ 
++  if (fi_should_fail(FI_PT_KALLOC)) {
++    fi_hit(EP_KALLOC_FAIL);
++    return 0;
++  }
++
+   acquire(&kmem.lock);
+   r = kmem.freelist;
+   if (r)
+     kmem.freelist = r->next;
+   release(&kmem.lock);
+ 
+-  if (r)
++  if (r) {
++    fi_kalloc_account(1);
+     memset((char *)r, 5, PGSIZE); // fill with junk
++  }
+   return (void *)r;
+ }
+diff --git a/third_party/xv6-riscv/kernel/main.c b/third_party/xv6-riscv/kernel/main.c
+index df58e32..2a0d6f4 100644
+--- a/third_party/xv6-riscv/kernel/main.c
++++ b/third_party/xv6-riscv/kernel/main.c
+@@ -17,6 +17,7 @@ main()
+     printk("xv6 kernel is booting\n");
+     printk("\n");
+     kinit();            // physical page allocator
++    fi_init();          // FaultLens injector state
+     kvminit();          // create kernel page table
+     kvminithart();      // turn on paging
+     procinit();         // process table
+diff --git a/third_party/xv6-riscv/kernel/pipe.c b/third_party/xv6-riscv/kernel/pipe.c
+index d372d3e..0ea9da8 100644
+--- a/third_party/xv6-riscv/kernel/pipe.c
++++ b/third_party/xv6-riscv/kernel/pipe.c
+@@ -26,10 +26,18 @@ pipealloc(struct file **f0, struct file **f1)
+ 
+   pi = 0;
+   *f0 = *f1 = 0;
+-  if ((*f0 = filealloc()) == 0 || (*f1 = filealloc()) == 0)
++  if ((*f0 = filealloc()) == 0 || (*f1 = filealloc()) == 0) {
++    fi_hit(EP_FILEALLOC);
+     goto bad;
+-  if ((pi = (struct pipe *)kalloc()) == 0)
++  }
++  if (fi_should_fail(FI_PT_PIPEALLOC)) {
++    fi_hit(EP_PIPEALLOC);
++    goto bad;
++  }
++  if ((pi = (struct pipe *)kalloc()) == 0) {
++    fi_hit(EP_PIPEALLOC);
+     goto bad;
++  }
+   pi->readopen = 1;
+   pi->writeopen = 1;
+   pi->nwrite = 0;
+diff --git a/third_party/xv6-riscv/kernel/proc.c b/third_party/xv6-riscv/kernel/proc.c
+index 31f23a3..f8930b1 100644
+--- a/third_party/xv6-riscv/kernel/proc.c
++++ b/third_party/xv6-riscv/kernel/proc.c
+@@ -126,7 +126,13 @@ found:
+   p->state = USED;
+ 
+   // Allocate a trapframe page.
+-  if ((p->trapframe = (struct trapframe *)kalloc()) == 0) {
++  p->trapframe = (struct trapframe *)kalloc();
++  if (p->trapframe && fi_should_fail(FI_PT_ALLOCPROC_TRAPFRAME)) {
++    kfree(p->trapframe);
++    p->trapframe = 0;
++  }
++  if (p->trapframe == 0) {
++    fi_hit(EP_ALLOCPROC_TRAPFRAME);
+     freeproc(p);
+     release(&p->lock);
+     return 0;
+@@ -135,6 +141,7 @@ found:
+   // An empty user page table.
+   p->pagetable = proc_pagetable(p);
+   if (p->pagetable == 0) {
++    fi_hit(EP_ALLOCPROC_PAGETABLE);
+     freeproc(p);
+     release(&p->lock);
+     return 0;
+@@ -182,6 +189,11 @@ proc_pagetable(struct proc *p)
+   if (pagetable == 0)
+     return 0;
+ 
++  if (fi_should_fail(FI_PT_ALLOCPROC_PAGETABLE)) {
++    uvmfree(pagetable, 0);
++    return 0;
++  }
++
+   // map the trampoline code (for system call return)
+   // at the highest user virtual address.
+   // only the supervisor uses it, on the way
+@@ -264,11 +276,19 @@ kfork(void)
+ 
+   // Allocate process.
+   if ((np = allocproc()) == 0) {
++    fi_hit(EP_FORK_ALLOC);
+     return -1;
+   }
+ 
+   // Copy user memory from parent to child.
++  if (fi_should_fail(FI_PT_FORK_UVMCOPY)) {
++    fi_hit(EP_FORK_UVMCOPY);
++    freeproc(np);
++    release(&np->lock);
++    return -1;
++  }
+   if (uvmcopy(p->pagetable, np->pagetable, p->sz) < 0) {
++    fi_hit(EP_FORK_UVMCOPY);
+     freeproc(np);
+     release(&np->lock);
+     return -1;
+diff --git a/third_party/xv6-riscv/kernel/syscall.c b/third_party/xv6-riscv/kernel/syscall.c
+index 1800f20..2474311 100644
+--- a/third_party/xv6-riscv/kernel/syscall.c
++++ b/third_party/xv6-riscv/kernel/syscall.c
+@@ -103,6 +103,7 @@ extern uint64 sys_link(void);
+ extern uint64 sys_mkdir(void);
+ extern uint64 sys_close(void);
+ extern uint64 sys_sync(void);
++extern uint64 sys_fi(void);
+ 
+ // An array mapping syscall numbers from syscall.h
+ // to the function that handles the system call.
+@@ -130,6 +131,7 @@ static uint64 (*syscalls[])(void) = {
+   [SYS_mkdir]   = sys_mkdir,
+   [SYS_close]   = sys_close,
+   [SYS_sync]    = sys_sync,
++  [SYS_fi]      = sys_fi,
+   // clang-format on
+ };
+ 
+diff --git a/third_party/xv6-riscv/kernel/syscall.h b/third_party/xv6-riscv/kernel/syscall.h
+index 5a4a39f..b37b806 100644
+--- a/third_party/xv6-riscv/kernel/syscall.h
++++ b/third_party/xv6-riscv/kernel/syscall.h
+@@ -21,3 +21,4 @@
+ #define SYS_mkdir  20
+ #define SYS_close  21
+ #define SYS_sync   22
++#define SYS_fi     23
+diff --git a/third_party/xv6-riscv/kernel/sysfi.c b/third_party/xv6-riscv/kernel/sysfi.c
+new file mode 100644
+index 0000000..4929c1c
+--- /dev/null
++++ b/third_party/xv6-riscv/kernel/sysfi.c
+@@ -0,0 +1,74 @@
++// FaultLens system call: configuration and statistics.
++#include "types.h"
++#include "param.h"
++#include "memlayout.h"
++#include "spinlock.h"
++#include "riscv.h"
++#include "proc.h"
++#include "defs.h"
++#include "fi.h"
++
++static uint64
++sys_fi_body(void)
++{
++  int op;
++  uint64 magic;
++  int model, point, rate;
++  uint64 seed;
++  uint64 ubuf;
++  int max;
++  struct fi_stats st;
++  struct proc *p = myproc();
++
++  argint(0, &op);
++
++  switch (op) {
++  case FI_OP_PING:
++    return 1;
++
++  case FI_OP_ARM:
++    argaddr(1, &magic);
++    argint(2, &model);
++    argint(3, &point);
++    argint(4, &rate);
++    argaddr(5, &seed);
++    if (magic != FI_MAGIC)
++      return -1;
++    if (!fi_arm(model, point, rate, seed))
++      return -1;
++    return 0;
++
++  case FI_OP_RESET:
++    argaddr(1, &magic);
++    if (magic != FI_MAGIC)
++      return -1;
++    fi_reset();
++    return 0;
++
++  case FI_OP_STATS:
++    argaddr(1, &ubuf);
++    argint(2, &max);
++    fi_get_stats(&st);
++    if (max > 0 && max < (int)sizeof(st))
++      return -1;
++    if (copyout(p->pagetable, p->sz, ubuf, (char *)&st, sizeof(st)) < 0)
++      return -1;
++    return sizeof(st);
++
++  default:
++    return -1;
++  }
++}
++
++// Control syscalls must not inject faults into their own argument fetch or
++// statistics copyout; otherwise an F2 campaign could not read its results.
++uint64
++sys_fi(void)
++{
++  uint64 ret;
++
++  fi_suspend();
++  ret = sys_fi_body();
++  fi_resume();
++  return ret;
++}
+diff --git a/third_party/xv6-riscv/kernel/sysfile.c b/third_party/xv6-riscv/kernel/sysfile.c
+index 7781287..46c7746 100644
+--- a/third_party/xv6-riscv/kernel/sysfile.c
++++ b/third_party/xv6-riscv/kernel/sysfile.c
+@@ -334,6 +334,11 @@ sys_open(void)
+   struct inode *ip;
+   int n;
+ 
++  if (fi_should_fail(FI_PT_OPEN_NAMEI)) {
++    fi_hit(EP_OPEN_NAMEI);
++    return -1;
++  }
++
+   argint(1, &omode);
+   if ((n = argstr(0, path, MAXPATH)) < 0)
+     return -1;
+@@ -343,11 +348,13 @@ sys_open(void)
+   if (omode & O_CREATE) {
+     ip = create(path, T_FILE, 0, 0);
+     if (ip == 0) {
++      fi_hit(EP_OPEN_NAMEI);
+       end_op();
+       return -1;
+     }
+   } else {
+     if ((ip = namei(path)) == 0) {
++      fi_hit(EP_OPEN_NAMEI);
+       end_op();
+       return -1;
+     }
+@@ -360,12 +367,14 @@ sys_open(void)
+   }
+ 
+   if (ip->type == T_DEVICE && (ip->major < 0 || ip->major >= NDEV)) {
++    fi_hit(EP_OPEN_NAMEI);
+     iunlockput(ip);
+     end_op();
+     return -1;
+   }
+ 
+   if ((f = filealloc()) == 0 || (fd = fdalloc(f)) < 0) {
++    fi_hit(EP_OPEN_NAMEI);
+     if (f)
+       fileclose(f);
+     iunlockput(ip);
+diff --git a/third_party/xv6-riscv/kernel/virtio_disk.c b/third_party/xv6-riscv/kernel/virtio_disk.c
+index 2a00dde..57b4163 100644
+--- a/third_party/xv6-riscv/kernel/virtio_disk.c
++++ b/third_party/xv6-riscv/kernel/virtio_disk.c
+@@ -212,8 +212,10 @@ alloc3_desc(int *idx)
+   return 0;
+ }
+ 
+-void
+-virtio_disk_rw(struct buf *b, int write)
++// Submit one request and wait for completion.
++// Returns 0 on success, 1 if the device reported an I/O error.
++static int
++virtio_disk_rw_once(struct buf *b, int write)
+ {
+   uint64 sector = b->blockno * (BSIZE / 512);
+ 
+@@ -295,6 +297,25 @@ virtio_disk_rw(struct buf *b, int write)
+   free_chain(idx[0]);
+ 
+   release(&disk.vdisk_lock);
++
++  return __atomic_load_n(&b->disk_err, __ATOMIC_ACQUIRE) ? 1 : 0;
++}
++
++// Retry transient I/O errors; fail-stop only after FI_DISK_MAX_RETRY
++// consecutive errors. With FI_DISK_HARDEN=0, the interrupt handler panics on
++// the first error and this loop is never entered twice.
++void
++virtio_disk_rw(struct buf *b, int write)
++{
++  for (int attempt = 0; attempt < FI_DISK_MAX_RETRY; attempt++) {
++    __atomic_store_n(&b->disk_err, 0, __ATOMIC_RELEASE);
++    if (virtio_disk_rw_once(b, write) == 0)
++      return;
++    if (attempt + 1 < FI_DISK_MAX_RETRY)
++      printk("fi: disk I/O error, retry %d/%d block=%d\n", attempt + 1,
++             FI_DISK_MAX_RETRY - 1, b->blockno);
++  }
++  panic("fi: persistent disk I/O error");
+ }
+ 
+ void
+@@ -319,8 +340,25 @@ virtio_disk_intr()
+     io_fence();
+     int id = disk.used->ring[disk.used_idx % NUM].id;
+ 
+-    if (disk.info[id].status != 0)
++    // FaultLens: optionally make the device report an I/O error.
++    if (fi_should_fail(FI_PT_DISK))
++      disk.info[id].status = 1;
++
++    if (disk.info[id].status != 0) {
++      fi_disk_error();
++#if FI_DISK_HARDEN
++      // Wake the waiter with an error; virtio_disk_rw() decides whether to
++      // retry or fail-stop. Do not panic on a single transient error.
++      struct buf *b = disk.info[id].b;
++      __atomic_store_n(&b->disk_err, 1, __ATOMIC_RELEASE);
++      b->disk = 0;
++      wakeup(b);
++      disk.used_idx += 1;
++      continue;
++#else
+       panic("virtio_disk_intr status");
++#endif
++    }
+ 
+     struct buf *b = disk.info[id].b;
+     b->disk = 0; // disk is done with buf
+diff --git a/third_party/xv6-riscv/kernel/vm.c b/third_party/xv6-riscv/kernel/vm.c
+index f50650b..b6f80cc 100644
+--- a/third_party/xv6-riscv/kernel/vm.c
++++ b/third_party/xv6-riscv/kernel/vm.c
+@@ -227,12 +227,14 @@ uvmalloc(pagetable_t pagetable, uint64 oldsz, uint64 newsz, int xperm)
+   for (a = oldsz; a < newsz; a += PGSIZE) {
+     mem = kalloc();
+     if (mem == 0) {
++      fi_hit(EP_UVMALLOC);
+       uvmdealloc(pagetable, a, oldsz);
+       return 0;
+     }
+     memset(mem, 0, PGSIZE);
+     if (mappages(pagetable, a, PGSIZE, (uint64)mem, PTE_R | PTE_U | xperm) !=
+         0) {
++      fi_hit(EP_UVMALLOC);
+       kfree(mem);
+       uvmdealloc(pagetable, a, oldsz);
+       return 0;
+@@ -321,6 +323,7 @@ uvmcopy(pagetable_t old, pagetable_t new, uint64 sz)
+   return 0;
+ 
+ err:
++  fi_hit(EP_FORK_UVMCOPY);
+   uvmunmap(new, 0, i / PGSIZE, 1);
+   return -1;
+ }
+@@ -346,6 +349,9 @@ copyout(pagetable_t pagetable, uint64 psz, uint64 dstva, char *src, uint64 len)
+ {
+   uint64 n, va0, pa0;
+   pte_t *pte;
++  uint64 fail_at = 0;
++  uint64 copied = 0;
++  int inject = fi_copy_should_fail(1, len, &fail_at);
+ 
+   while (len > 0) {
+     va0 = PGROUNDDOWN(dstva);
+@@ -367,11 +373,19 @@ copyout(pagetable_t pagetable, uint64 psz, uint64 dstva, char *src, uint64 len)
+     n = PGSIZE - (dstva - va0);
+     if (n > len)
+       n = len;
++    if (inject && copied + n > fail_at)
++      n = fail_at - copied;
+     memmove((void *)(pa0 + (dstva - va0)), src, n);
+ 
++    copied += n;
+     len -= n;
+     src += n;
+     dstva = va0 + PGSIZE;
++
++    if (inject && copied >= fail_at) {
++      fi_hit(EP_COPYOUT_PARTIAL);
++      return -1;
++    }
+   }
+   return 0;
+ }
+@@ -383,6 +397,9 @@ int
+ copyin(pagetable_t pagetable, uint64 psz, char *dst, uint64 srcva, uint64 len)
+ {
+   uint64 n, va0, pa0;
++  uint64 fail_at = 0;
++  uint64 copied = 0;
++  int inject = fi_copy_should_fail(0, len, &fail_at);
+ 
+   while (len > 0) {
+     va0 = PGROUNDDOWN(srcva);
+@@ -395,11 +412,19 @@ copyin(pagetable_t pagetable, uint64 psz, char *dst, uint64 srcva, uint64 len)
+     n = PGSIZE - (srcva - va0);
+     if (n > len)
+       n = len;
++    if (inject && copied + n > fail_at)
++      n = fail_at - copied;
+     memmove(dst, (void *)(pa0 + (srcva - va0)), n);
+ 
++    copied += n;
+     len -= n;
+     dst += n;
+     srcva = va0 + PGSIZE;
++
++    if (inject && copied >= fail_at) {
++      fi_hit(EP_COPYIN_PARTIAL);
++      return -1;
++    }
+   }
+   return 0;
+ }
+diff --git a/third_party/xv6-riscv/user/fi_run.c b/third_party/xv6-riscv/user/fi_run.c
+new file mode 100644
+index 0000000..0b19cda
+--- /dev/null
++++ b/third_party/xv6-riscv/user/fi_run.c
+@@ -0,0 +1,238 @@
++// FaultLens user-space driver.
++//
++// Usage:
++//   fi_run ping
++//   fi_run stats
++//   fi_run reset
++//   fi_run run <alloc|file|pipe|mixed> <model> <point> <rate> <seed> [iters]
++#include "kernel/types.h"
++#include "kernel/stat.h"
++#include "kernel/fcntl.h"
++#include "kernel/fi.h"
++#include "user/user.h"
++
++static struct fi_stats st;
++
++static int
++do_arm(int model, int point, int rate, uint64 seed)
++{
++  return fi(FI_OP_ARM, FI_MAGIC, (uint64)model, (uint64)point,
++            (uint64)rate, seed);
++}
++
++static int
++do_reset(void)
++{
++  return fi(FI_OP_RESET, FI_MAGIC, 0, 0, 0, 0);
++}
++
++static int
++do_stats(void)
++{
++  return fi(FI_OP_STATS, (uint64)&st, (uint64)sizeof(st), 0, 0, 0);
++}
++
++static void
++print_stats(void)
++{
++  if (do_stats() < 0) {
++    printf("FI_STATS_FAIL\n");
++    return;
++  }
++  // Disarm before printing: the printf write path itself performs a copyin,
++  // which must not be faulted after the workload has finished.
++  do_reset();
++
++  printf("FI_RESULT {\"model\":%d,\"point\":%d,\"rate\":%d,\"seed\":%ld,"
++         "\"seq\":%ld,\"injections\":%ld,\"ep_bitmap\":%ld,"
++         "\"kalloc_pages\":%ld,\"kalloc_base\":%ld,\"disk_errors\":%ld}\n",
++         st.model, st.point, st.rate, st.seed, st.seq, st.injections,
++         st.ep_bitmap, st.kalloc_pages, st.kalloc_base, st.disk_errors);
++}
++
++static void
++workload_alloc(int iters)
++{
++  int total = 0;
++
++  for (int i = 0; i < iters; i++) {
++    int pid = fork();
++    if (pid == 0)
++      exit(0);
++    if (pid > 0)
++      wait(0);
++
++    char *p = sbrk(4096);
++    if (p != SBRK_ERROR)
++      total += 4096;
++  }
++
++  if (total > 0)
++    sbrk(-total);
++}
++
++static void
++workload_file(int iters)
++{
++  for (int i = 0; i < iters; i++) {
++    int fd = open("fi_tmp", O_CREATE | O_RDWR);
++    if (fd < 0)
++      continue;
++    write(fd, "x", 1);
++    close(fd);
++
++    fd = open("fi_tmp", O_RDONLY);
++    if (fd >= 0) {
++      char c;
++      read(fd, &c, 1);
++      close(fd);
++    }
++    unlink("fi_tmp");
++  }
++}
++
++static void
++workload_exec(int iters)
++{
++  for (int i = 0; i < iters; i++) {
++    int pid = fork();
++    if (pid == 0) {
++      char *argv[3];
++      argv[0] = "echo";
++      argv[1] = "x";
++      argv[2] = 0;
++      exec("echo", argv);
++      exit(0);
++    }
++    if (pid > 0)
++      wait(0);
++  }
++}
++
++static void
++workload_pipe(int iters)
++{
++  for (int i = 0; i < iters; i++) {
++    int fds[2];
++    if (pipe(fds) < 0)
++      continue;
++    char c;
++    if (write(fds[1], "x", 1) == 1)
++      read(fds[0], &c, 1);
++    close(fds[0]);
++    close(fds[1]);
++  }
++}
++
++static void
++workload_mixed(int iters)
++{
++  workload_alloc(iters / 2 > 0 ? iters / 2 : 1);
++  workload_exec(iters / 2 > 0 ? iters / 2 : 1);
++  workload_file(iters);
++  workload_pipe(iters);
++}
++
++static void
++run_workload(char *workload, int iters)
++{
++  if (strcmp(workload, "alloc") == 0)
++    workload_alloc(iters);
++  else if (strcmp(workload, "exec") == 0)
++    workload_exec(iters);
++  else if (strcmp(workload, "file") == 0)
++    workload_file(iters);
++  else if (strcmp(workload, "pipe") == 0)
++    workload_pipe(iters);
++  else if (strcmp(workload, "mixed") == 0)
++    workload_mixed(iters);
++  else {
++    printf("FI_UNKNOWN_WORKLOAD %s\n", workload);
++    exit(1);
++  }
++}
++
++int
++main(int argc, char **argv)
++{
++  if (argc < 2) {
++    printf("usage: fi_run ping|stats|reset|run ...\n");
++    exit(1);
++  }
++
++  if (strcmp(argv[1], "ping") == 0) {
++    printf("FI_PING %d\n", fi(FI_OP_PING, 0, 0, 0, 0, 0));
++    exit(0);
++  }
++
++  // Negative test: an incorrect magic token must not arm/reset the injector.
++  if (strcmp(argv[1], "badarm") == 0) {
++    int r = fi(FI_OP_ARM, 0xdead, 1, 1, 1, 1);
++    printf("FI_AUTH arm=%d\n", r);
++    exit(r == -1 ? 0 : 1);
++  }
++  if (strcmp(argv[1], "badreset") == 0) {
++    int r = fi(FI_OP_RESET, 0xdead, 0, 0, 0, 0);
++    printf("FI_AUTH reset=%d\n", r);
++    exit(r == -1 ? 0 : 1);
++  }
++
++  if (strcmp(argv[1], "baseline") == 0 && argc >= 4) {
++    char *w = argv[2];
++    int it = atoi(argv[3]);
++    if (do_reset() < 0) {
++      printf("FI_RESET_FAIL\n");
++      exit(1);
++    }
++    printf("FI_BASELINE workload=%s iters=%d\n", w, it);
++    int t0 = uptime();
++    run_workload(w, it);
++    int t1 = uptime();
++    printf("FI_TIME %d\n", t1 - t0);
++    print_stats();
++    exit(0);
++  }
++
++  if (strcmp(argv[1], "stats") == 0) {
++    print_stats();
++    exit(0);
++  }
++
++  if (strcmp(argv[1], "reset") == 0) {
++    if (do_reset() < 0) {
++      printf("FI_RESET_FAIL\n");
++      exit(1);
++    }
++    printf("FI_RESET_OK\n");
++    exit(0);
++  }
++
++  if (strcmp(argv[1], "run") != 0 || argc < 7) {
++    printf("usage: fi_run run <alloc|exec|file|pipe|mixed> <model> <point> <rate> <seed> [iters]\n");
++    exit(1);
++  }
++
++  char *workload = argv[2];
++  int model = atoi(argv[3]);
++  int point = atoi(argv[4]);
++  int rate = atoi(argv[5]);
++  uint64 seed = (uint64)atoi(argv[6]);
++  int iters = argc > 7 ? atoi(argv[7]) : 16;
++
++  printf("FI_ARMED workload=%s model=%d point=%d rate=%d seed=%ld iters=%d\n",
++         workload, model, point, rate, seed, iters);
++
++  if (do_reset() < 0) {
++    printf("FI_RESET_FAIL\n");
++    exit(1);
++  }
++  if (do_arm(model, point, rate, seed) < 0) {
++    printf("FI_ARM_FAIL\n");
++    exit(1);
++  }
++
++  run_workload(workload, iters);
++
++  print_stats();
++  exit(0);
++}
+diff --git a/third_party/xv6-riscv/user/user.h b/third_party/xv6-riscv/user/user.h
+index 29aad59..aa1f881 100644
+--- a/third_party/xv6-riscv/user/user.h
++++ b/third_party/xv6-riscv/user/user.h
+@@ -1,6 +1,7 @@
+ #define SBRK_ERROR ((char *)-1)
+ 
+ struct stat;
++struct fi_stats;
+ 
+ // system calls
+ int fork(void);
+@@ -25,6 +26,7 @@ char *sys_sbrk(int, int);
+ int pause(int);
+ int uptime(void);
+ int sync(void);
++int fi(int, uint64, uint64, uint64, uint64, uint64);
+ 
+ // ulib.c
+ int stat(const char *, struct stat *);
+diff --git a/third_party/xv6-riscv/user/usys.pl b/third_party/xv6-riscv/user/usys.pl
+index 4d054e8..00868bd 100644
+--- a/third_party/xv6-riscv/user/usys.pl
++++ b/third_party/xv6-riscv/user/usys.pl
+@@ -43,3 +43,4 @@ entry("sbrk");
+ entry("pause");
+ entry("uptime");
+ entry("sync");
++entry("fi");

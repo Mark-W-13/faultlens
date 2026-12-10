@@ -107,11 +107,21 @@ sudo apt-get install -y qemu-system-misc gcc-riscv64-linux-gnu \
 make build          # 构建 FaultLens 内核镜像 + 用户程序
 make run            # QEMU 启动，进入 xv6 shell
 make test           # 运行基础回归测试
-make exp            # 运行实验矩阵（见 experiments/README.md）
-make plots          # 生成图表
+
+# 构建实验变体
+scripts/build_variant.sh hardened
+FI_DISK_HARDEN=0 scripts/build_variant.sh baseline-disk
+FI_ENABLE=0 scripts/build_variant.sh no-fi
+
+# 运行实验（E2/E7 等）
+python3 src/host/campaign.py --config experiments/configs/e2_random_vs_coverage.json \
+    --out experiments/results/e2
+python3 src/host/analyze.py --input experiments/results/e2 \
+    --out experiments/results/e2/analysis
 ```
 
-> 当前仓库处于 MVP 开发阶段，`make` 目标会随里程碑逐步落地。
+> MVP 已完成并跑通：E0 基线、E2 随机 vs 覆盖引导、E4 安全矩阵、E6 开销、E7 磁盘加固 before/after。
+> 当前提交是 2026-12-24 截止前的可运行版本；未完成项在 `docs/05-测试与实验.md`、`docs/06-安全与鲁棒性.md` 中明确标注。
 
 ## 4. 仓库结构
 
@@ -137,32 +147,68 @@ faultlens/
 └── tests/                   # 回归测试
 ```
 
-## 5. 实验（待补）
+## 5. 结果摘要
 
-| 实验 | 目的 | 指标 |
-|---|---|---|
-| E1 | 基线 | 通过率、开销 |
-| E2 | 随机 vs 覆盖引导 | EP 覆盖率、缺陷数/千次注入 |
-| E3 | 故障模型对比 | panic/hang/leak/FS 损坏比例 |
-| E4 | 安全/鲁棒性 | 未授权 fi、资源耗尽、坏指针、磁盘错误 |
-| E5 | 消融 | 去掉覆盖反馈 / leak oracle / 确定性种子 |
-| E6 | 开销 | fi off/on |
-| E7 | 修复验证 | 加固 before/after |
+### 5.1 随机 vs 覆盖引导（E2，24 runs/策略）
 
-结果与图表将放在 `experiments/results/`，并在 `docs/05-测试与实验.md` 中分析。
+| 策略 | 唯一 EP | 注入次数 | RECOVERED | PANIC | LEAK |
+|---|---:|---:|---:|---:|---:|
+| random | 13 | 103 | 21 | 3 | 0 |
+| coverage | **14** | **56** | 21 | 3 | 0 |
 
-## 6. AI 使用与参考说明
+覆盖引导用约 54% 的注入覆盖更多错误路径，并命中 random 未命中的 `EP_COPYOUT_PARTIAL`。
+
+![覆盖增长](experiments/results/e2/analysis/coverage_cumulative.png)
+
+### 5.2 磁盘加固 before/after（E7）
+
+| 变体 | 恢复 | panic |
+|---|---:|---:|
+| baseline-disk（`FI_DISK_HARDEN=0`） | 0/10 | 10/10 |
+| hardened（`FI_DISK_HARDEN=1`） | **4/10** | 6/10 |
+
+瞬态错误（rate 1/16、1/32）可重试恢复；持久错误（rate 1/4、1/8、1）重试 3 次后 fail-stop。
+
+### 5.3 其他
+
+- **E0 基线**：10/10 RECOVERED，无泄漏。
+- **E4 安全/鲁棒性**：6/6 PASS（错误 magic、分配耗尽、bget 耗尽、磁盘持久/瞬态错误）。
+- **E5 确定性**：同 seed/workload 6/6 结果一致。
+- **E6 开销**：`hardened` vs `no-fi` 中位 ticks 25 vs 23（+8.7%，QEMU 噪声较大，仅数量级参考）。
+
+完整表格、图表与分析见：
+
+- [测试与实验](docs/05-测试与实验.md)
+- [安全与鲁棒性](docs/06-安全与鲁棒性.md)
+- [消融实验](docs/07-消融实验.md)
+
+## 6. 文档索引
+
+| 文档 | 内容 |
+|---|---|
+| [00 工作流记忆](docs/00-工作流记忆.md) | 决策、约定、每日进展、风险 |
+| [01 背景与调研](docs/01-背景与调研.md) | 竞赛、往期作品、问题定义 |
+| [02 需求与设计](docs/02-需求与设计.md) | 功能/非功能需求、接口、验收 |
+| [03 架构设计](docs/03-架构设计.md) | 三层架构、故障点、oracle、设计图 |
+| [04 实现细节](docs/04-实现细节.md) | 代码地图、hook、磁盘重试、限制 |
+| [05 测试与实验](docs/05-测试与实验.md) | 环境、矩阵、E0/E2/E3/E4/E6/E7 |
+| [06 安全与鲁棒性](docs/06-安全与鲁棒性.md) | 威胁模型、边界、bget/磁盘/拷贝 |
+| [07 消融实验](docs/07-消融实验.md) | 覆盖反馈、加固、确定性、开销 |
+| [08 AI 使用说明](docs/08-AI使用说明.md) | AI 参与范围与验证 |
+| [09 参考资料](docs/09-参考资料.md) | 论文、工具、往期作品与差异 |
+
+## 7. AI 使用与参考说明
 
 - 本项目使用 AI 辅助调研、设计讨论、代码草稿、文档润色与实验脚本生成。
 - 所有 AI 生成的代码均经过人工阅读、修改、编译与测试；具体范围与环节见 `docs/08-AI使用说明.md`。
 - 参考的往期作品、论文、开源项目在 `docs/09-参考资料.md` 中逐条列出，并说明“借鉴点”与“差异”。
 - 基线 xv6 的来源、commit 与许可证见 `third_party/xv6-riscv/UPSTREAM.md`。
 
-## 7. 团队
+## 8. 团队
 
 - 队长/开发：Mark-W-13（糜佳超，复旦大学）
 - 指导教师：赵进
 
-## 8. 许可证
+## 9. 许可证
 
 MIT。第三方组件遵循其原始许可证（xv6-riscv 为 MIT）。
