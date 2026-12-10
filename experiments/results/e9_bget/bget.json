@@ -1,0 +1,60 @@
+{
+  "commit": "5b5abd8",
+  "repeats": 3,
+  "variants": [
+    "baseline-bget",
+    "hardened"
+  ],
+  "summary": {
+    "baseline-bget": {
+      "runs": 3,
+      "wait_ok": 0,
+      "panic": 3,
+      "waits_total": 0
+    },
+    "hardened": {
+      "runs": 3,
+      "wait_ok": 3,
+      "panic": 0,
+      "waits_total": 3
+    }
+  },
+  "rows": [
+    {
+      "variant": "baseline-bget",
+      "run": 0,
+      "outcome": "PANIC",
+      "waits": 0
+    },
+    {
+      "variant": "baseline-bget",
+      "run": 1,
+      "outcome": "PANIC",
+      "waits": 0
+    },
+    {
+      "variant": "baseline-bget",
+      "run": 2,
+      "outcome": "PANIC",
+      "waits": 0
+    },
+    {
+      "variant": "hardened",
+      "run": 0,
+      "outcome": "WAIT_OK",
+      "waits": 1
+    },
+    {
+      "variant": "hardened",
+      "run": 1,
+      "outcome": "WAIT_OK",
+      "waits": 1
+    },
+    {
+      "variant": "hardened",
+      "run": 2,
+      "outcome": "WAIT_OK",
+      "waits": 1
+    }
+  ]
+}
