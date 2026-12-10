@@ -68,9 +68,16 @@ def main() -> int:
     for case in CASES:
         cfg = QemuConfig(kernel=str(KERNEL), fs=str(FS), command_timeout=20)
         text = ""
+        alive = None
         try:
             with QemuSession(cfg) as sess:
                 _, text = sess.run_command(case["cmd"], marker="FI_RESULT", timeout=20)
+                if case["id"] == "alloc_exhaustion":
+                    # Verify the kernel is still able to serve the shell after
+                    # the allocation-failure workload (the command echo does
+                    # not contain the marker, so this is real output).
+                    sess.send("fi_run ping")
+                    alive = sess.wait_for("FI_PING 1", 5)
         except Exception as exc:
             text = f"EXCEPTION {type(exc).__name__}: {exc}"
 
@@ -78,8 +85,10 @@ def main() -> int:
         has_marker = case["expect_contains"] in text
         has_panic = "panic" in text
         ok = has_marker and (has_panic == case["expect_panic"])
+        if case["id"] == "alloc_exhaustion":
+            ok = ok and (alive is True)
 
-        no_leak = True
+        no_leak = None
         if case.get("expect_no_leak"):
             import re
 
@@ -98,10 +107,14 @@ def main() -> int:
             "expect_panic": case["expect_panic"],
             "has_marker": has_marker,
             "has_panic": has_panic,
+            "alive": alive,
             "no_leak": no_leak,
             "pass": ok,
         })
-        print(f"{'PASS' if ok else 'FAIL'} {case['id']}: marker={has_marker} panic={has_panic} leak_ok={no_leak}")
+        print(
+            f"{'PASS' if ok else 'FAIL'} {case['id']}: marker={has_marker} "
+            f"panic={has_panic} alive={alive} leak_ok={no_leak}"
+        )
 
     (OUT / "security.json").write_text(json.dumps({"cases": rows}, indent=2), encoding="utf-8")
     return 0 if all(r["pass"] for r in rows) else 1

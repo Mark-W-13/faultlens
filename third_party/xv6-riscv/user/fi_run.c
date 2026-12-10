@@ -37,6 +37,7 @@ print_stats(void)
 {
   if (do_stats() < 0) {
     printf("FI_STATS_FAIL\n");
+    do_reset();
     return;
   }
   // Disarm before printing: the printf write path itself performs a copyin,
@@ -208,7 +209,7 @@ main(int argc, char **argv)
   }
 
   if (strcmp(argv[1], "run") != 0 || argc < 7) {
-    printf("usage: fi_run run <alloc|exec|file|pipe|mixed> <model> <point> <rate> <seed> [iters]\n");
+    printf("usage: fi_run run <alloc|exec|file|pipe|mixed> <model> <point> <rate=1/N> <seed> [iters]\n");
     exit(1);
   }
 

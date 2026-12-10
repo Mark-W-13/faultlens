@@ -9,7 +9,7 @@ LOG="${TMPDIR:-/tmp}/faultlens-smoke.log"
 bash "$ROOT/scripts/build.sh" >/dev/null
 
 set +e
-( sleep 1; echo "ls"; sleep 1; echo "echo SMOKE_OK"; sleep 1 ) | timeout 20 qemu-system-riscv64 \
+( sleep 1; echo "fi_run ping"; sleep 1; echo "echo SMOKE_OK"; sleep 1 ) | timeout 20 qemu-system-riscv64 \
   -machine virt -bios none \
   -kernel "$XV6/kernel/kernel" \
   -m 128M -smp 3 -nographic \
@@ -19,7 +19,7 @@ set +e
 rc=$?
 set -e
 
-if grep -q "SMOKE_OK" "$LOG"; then
+if grep -q "FI_PING 1" "$LOG" && grep -q "SMOKE_OK" "$LOG"; then
   echo "[smoke] PASS (qemu rc=$rc)"
   exit 0
 fi

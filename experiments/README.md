@@ -3,26 +3,48 @@
 实验配置、汇总结果与复现说明。
 
 ```
-configs/    实验矩阵 YAML/JSON（入库）
-results/    汇总 CSV/JSON/图表（入库）；raw/ 原始日志（gitignore）
+configs/    实验配置（JSON，入库）
+results/    汇总 CSV/JSON/图表（入库）；*/raw/ 原始串口日志（gitignore）
 ```
 
 ## 当前实验
 
-| ID | 名称 | 状态 |
-|---|---|---|
-| E1 | 基线：正常内核 | 待跑 |
-| E2 | 随机 vs 覆盖引导 | 待跑 |
-| E3 | 故障模型对比 | 待跑 |
-| E4 | 安全/鲁棒性 | 待跑 |
-| E5 | 消融 | 待跑 |
-| E6 | 开销 | 待跑 |
-| E7 | 加固 before/after | 待跑 |
+| ID | 名称 | 配置/脚本 | 状态 |
+|---|---|---|---|
+| E0 | 无故障基线 | `configs/e0_baseline.json` | 完成，10/10 RECOVERED |
+| E1 | 小规模 pilot | `configs/e1_pilot.json` | 完成（runner / 点覆盖验证） |
+| E2 | 随机 vs 覆盖引导 | `configs/e2_random_vs_coverage.json` | 完成，24 runs/策略 |
+| E3 | 故障模型对比 | 由 E2 按 model 汇总 | 完成（见 docs/05） |
+| E4 | 安全/鲁棒性矩阵 | `src/host/security_test.py` | 完成，6/6 PASS |
+| E5 | 确定性重复 | `configs/e5_repeat.json` | 完成，6/6 一致 |
+| E6 | 注入层开销 | `src/host/overhead_test.py` | 完成，约 +8.7% ticks |
+| E7 | 磁盘加固 before/after | `configs/e7_baseline_disk.json` / `e7_hardened.json` | 完成，0/10 → 4/10 |
 
 ## 复现
 
 ```bash
-make exp CONFIG=experiments/configs/e2_random_vs_guided.yaml
+# 先构建变体
+scripts/build_variant.sh hardened
+FI_DISK_HARDEN=0 scripts/build_variant.sh baseline-disk
+FI_ENABLE=0 scripts/build_variant.sh no-fi
+
+# 运行一个 campaign
+python3 src/host/campaign.py \
+  --config experiments/configs/e2_random_vs_coverage.json \
+  --out experiments/results/e2
+
+# 生成图表
+python3 src/host/analyze.py \
+  --input experiments/results/e2 \
+  --out experiments/results/e2/analysis
 ```
 
-每次运行必须记录 git commit、QEMU 版本、工具链版本、seed。
+或：
+
+```bash
+make exp CONFIG=experiments/configs/e2_random_vs_coverage.json
+make plots
+```
+
+每次运行必须记录 git commit、QEMU 版本、工具链版本、seed；CSV 的 `commit` 列由 `campaign.py` 自动写入。
+raw 串口日志不入库，但本地保留在 `results/<name>/raw/`，可用同配置重跑复现。

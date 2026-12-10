@@ -193,7 +193,7 @@ def run_one(
         bitmap = int(result.get("ep_bitmap", 0))
         kalloc_delta = int(result.get("kalloc_pages", 0)) - int(result.get("kalloc_base", 0))
         disk_errors = int(result.get("disk_errors", 0))
-        if model != 0 and kalloc_delta != 0:
+        if kalloc_delta != 0:
             outcome = "LEAK"
 
     eps = ep_set(bitmap)
