@@ -20,6 +20,7 @@ results/    汇总 CSV/JSON/图表（入库）；*/raw/ 原始串口日志（git
 | E5 | 确定性重复 | `configs/e5_repeat.json` | 完成，6/6 一致 |
 | E6 | 注入层开销 | `src/host/overhead_test.py` | 完成，约 +8.7% ticks |
 | E7 | 磁盘加固 before/after | `configs/e7_baseline_disk.json` / `e7_hardened.json` | 完成，0/10 → 4/10 |
+| E8 | 契约 oracle（sbrk/fork） | `configs/e8_contract.json` | 完成，12/12 无违约 |
 
 ## 复现
 

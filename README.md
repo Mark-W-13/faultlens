@@ -81,10 +81,12 @@ FaultLens 以 MIT xv6-riscv 为基线，在分配、用户拷贝、块 I/O 等�
 - `PANIC`：串口出现 panic / QEMU 异常退出；
 - `HANG`：超过超时仍无 prompt；
 - `LEAK`：`kalloc` 记账未回到基线；
+- `CONTRACT`：分配失败后 `sbrk` break 变化，或失败 `fork` 留下可 `wait` 的子进程（`E8`）；
 - `RECOVERED`：干净失败且无上述问题。
 
-`FS_CORRUPT`（文件系统一致性）与 `CONTRACT`（syscall 契约/部分状态）是**设计目标**，
-当前 `campaign.py` 尚未实现，见 `docs/03-架构设计.md` 与 `docs/06-安全与鲁棒性.md` 的边界说明。
+`FS_CORRUPT`（文件系统一致性）仍是**设计目标**，当前未实现；
+`CONTRACT` 目前只覆盖 `sbrk`/`fork` 子集，文件/pipe 的部分状态契约是后续工作。
+边界详见 `docs/03-架构设计.md` 与 `docs/06-安全与鲁棒性.md`。
 
 ## 3. 快速开始
 
@@ -121,7 +123,7 @@ python3 src/host/analyze.py --input experiments/results/e2 \
     --out experiments/results/e2/analysis
 ```
 
-> MVP 已完成并跑通：E0 基线、E2 随机 vs 覆盖引导、E4 安全矩阵、E6 开销、E7 磁盘加固 before/after。
+> MVP 已完成并跑通：E0 基线、E2/E2b 随机 vs 覆盖引导、E4 安全矩阵、E6 开销、E7 磁盘加固 before/after、E8 契约 oracle。
 > 当前提交是 2026-12-24 截止前的可运行版本；未完成项在 `docs/05-测试与实验.md`、`docs/06-安全与鲁棒性.md` 中明确标注。
 
 ## 4. 仓库结构
@@ -177,6 +179,7 @@ faultlens/
 - **E4 安全/鲁棒性**：6/6 PASS（错误 magic、分配耗尽、bget 注入 panic（自然耗尽未验证）、磁盘持久/瞬态错误）。
 - **E5 确定性**：同 seed/workload 6/6 结果一致。
 - **E6 开销**：`hardened` vs `no-fi` 中位 ticks 25 vs 23（+8.7%，QEMU 噪声较大，仅数量级参考）。
+- **E8 契约 oracle**：12/12 RECOVERED，0 次 `CONTRACT` 违约；覆盖 `sbrk`/`fork` 子集。
 
 完整表格、图表与分析见：
 
