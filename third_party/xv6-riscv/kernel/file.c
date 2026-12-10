@@ -31,6 +31,11 @@ filealloc(void)
 {
   struct file *f;
 
+  if (fi_should_fail(FI_PT_FILEALLOC)) {
+    fi_hit(EP_FILEALLOC);
+    return 0;
+  }
+
   acquire(&ftable.lock);
   for (f = ftable.file; f < ftable.file + NFILE; f++) {
     if (f->ref == 0) {

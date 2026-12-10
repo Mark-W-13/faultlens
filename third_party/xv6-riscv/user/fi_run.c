@@ -92,6 +92,24 @@ workload_file(int iters)
 }
 
 static void
+workload_exec(int iters)
+{
+  for (int i = 0; i < iters; i++) {
+    int pid = fork();
+    if (pid == 0) {
+      char *argv[3];
+      argv[0] = "echo";
+      argv[1] = "x";
+      argv[2] = 0;
+      exec("echo", argv);
+      exit(0);
+    }
+    if (pid > 0)
+      wait(0);
+  }
+}
+
+static void
 workload_pipe(int iters)
 {
   for (int i = 0; i < iters; i++) {
@@ -110,6 +128,7 @@ static void
 workload_mixed(int iters)
 {
   workload_alloc(iters / 2 > 0 ? iters / 2 : 1);
+  workload_exec(iters / 2 > 0 ? iters / 2 : 1);
   workload_file(iters);
   workload_pipe(iters);
 }
@@ -142,7 +161,7 @@ main(int argc, char **argv)
   }
 
   if (strcmp(argv[1], "run") != 0 || argc < 7) {
-    printf("usage: fi_run run <alloc|file|pipe|mixed> <model> <point> <rate> <seed> [iters]\n");
+    printf("usage: fi_run run <alloc|exec|file|pipe|mixed> <model> <point> <rate> <seed> [iters]\n");
     exit(1);
   }
 
@@ -169,6 +188,8 @@ main(int argc, char **argv)
     workload_alloc(iters);
   else if (strcmp(workload, "file") == 0)
     workload_file(iters);
+  else if (strcmp(workload, "exec") == 0)
+    workload_exec(iters);
   else if (strcmp(workload, "pipe") == 0)
     workload_pipe(iters);
   else if (strcmp(workload, "mixed") == 0)

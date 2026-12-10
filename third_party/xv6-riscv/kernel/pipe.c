@@ -30,6 +30,10 @@ pipealloc(struct file **f0, struct file **f1)
     fi_hit(EP_FILEALLOC);
     goto bad;
   }
+  if (fi_should_fail(FI_PT_PIPEALLOC)) {
+    fi_hit(EP_PIPEALLOC);
+    goto bad;
+  }
   if ((pi = (struct pipe *)kalloc()) == 0) {
     fi_hit(EP_PIPEALLOC);
     goto bad;

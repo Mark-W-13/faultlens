@@ -334,6 +334,11 @@ sys_open(void)
   struct inode *ip;
   int n;
 
+  if (fi_should_fail(FI_PT_OPEN_NAMEI)) {
+    fi_hit(EP_OPEN_NAMEI);
+    return -1;
+  }
+
   argint(1, &omode);
   if ((n = argstr(0, path, MAXPATH)) < 0)
     return -1;

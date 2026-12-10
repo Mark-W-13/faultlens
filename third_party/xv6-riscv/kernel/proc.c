@@ -126,7 +126,12 @@ found:
   p->state = USED;
 
   // Allocate a trapframe page.
-  if ((p->trapframe = (struct trapframe *)kalloc()) == 0) {
+  p->trapframe = (struct trapframe *)kalloc();
+  if (p->trapframe && fi_should_fail(FI_PT_ALLOCPROC_TRAPFRAME)) {
+    kfree(p->trapframe);
+    p->trapframe = 0;
+  }
+  if (p->trapframe == 0) {
     fi_hit(EP_ALLOCPROC_TRAPFRAME);
     freeproc(p);
     release(&p->lock);
@@ -183,6 +188,11 @@ proc_pagetable(struct proc *p)
   pagetable = uvmcreate();
   if (pagetable == 0)
     return 0;
+
+  if (fi_should_fail(FI_PT_ALLOCPROC_PAGETABLE)) {
+    uvmfree(pagetable, 0);
+    return 0;
+  }
 
   // map the trampoline code (for system call return)
   // at the highest user virtual address.
@@ -271,6 +281,12 @@ kfork(void)
   }
 
   // Copy user memory from parent to child.
+  if (fi_should_fail(FI_PT_FORK_UVMCOPY)) {
+    fi_hit(EP_FORK_UVMCOPY);
+    freeproc(np);
+    release(&np->lock);
+    return -1;
+  }
   if (uvmcopy(p->pagetable, np->pagetable, p->sz) < 0) {
     fi_hit(EP_FORK_UVMCOPY);
     freeproc(np);

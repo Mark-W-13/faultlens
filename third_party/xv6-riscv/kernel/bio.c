@@ -60,6 +60,11 @@ bget(uint dev, uint blockno)
 {
   struct buf *b;
 
+  if (fi_should_fail(FI_PT_BGET_NOBUF)) {
+    fi_hit(EP_BGET_NOBUF);
+    panic("bget: no buffers");
+  }
+
   acquire(&bcache.lock);
 
   // Is the block already cached?

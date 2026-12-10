@@ -58,6 +58,11 @@ kexec(char *path, char **argv)
     goto bad;
   }
 
+  if (fi_should_fail(FI_PT_EXEC_LOADSEG)) {
+    fi_hit(EP_EXEC_LOADSEG);
+    goto bad;
+  }
+
   // Load program into memory.
   for (i = 0, off = elf.phoff; i < elf.phnum; i++, off += sizeof(ph)) {
     if (readi(ip, 0, (uint64)&ph, off, sizeof(ph)) != sizeof(ph))
