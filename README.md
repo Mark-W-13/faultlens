@@ -34,7 +34,7 @@ FaultLens 以 MIT xv6-riscv 为基线，在分配、用户拷贝、块 I/O 等�
 ┌─────────────────────────────────────────────────────────────┐
 │  Host: campaign runner / scheduler / analysis               │
 │  - 配置矩阵、种子、QEMU 启停、串口解析、CSV/JSON、图表        │
-│  - 随机策略 vs 覆盖引导策略（UCB）                           │
+│  - 随机策略 vs 覆盖引导（贪心 MVP；UCB 为后续）              │
 └───────────────▲───────────────────────────────┬─────────────┘
                 │ 串口 JSON/日志                 │ QEMU -kernel/-drive
 ┌───────────────┴───────────────────────────────▼─────────────┐
@@ -58,32 +58,33 @@ FaultLens 以 MIT xv6-riscv 为基线，在分配、用户拷贝、块 I/O 等�
 |---|---|---|---|
 | F1 | 分配失败 | `kalloc()` 返回 0 | 调用者清理并返回 -1 |
 | F2 | 用户拷贝半途失败 | `copyin/copyout` 在第 k 字节失败 | syscall 返回 -1，状态不残留 |
-| F3 | 块 I/O 错误 | `virtio_disk_rw` / 中断 status != 0 | 标记 EIO、只读/降级、不 panic |
-| F4（可选） | 中断/定时器丢失 | 定时器中断丢弃 | watchdog 检测并诊断 |
+| F3 | 块 I/O 错误 | `virtio_disk_rw` / 中断 status != 0 | 重试；持久错误 fail-stop（完整 EIO 传播为后续） |
+| F4（设计目标，未实现） | 中断/定时器丢失 | 定时器中断丢弃 | watchdog 检测并诊断 |
 
 ### 2.2 错误路径覆盖
 
 在 xv6 中标注 10–15 个错误分支（`EP_*`），例如：
 
+- `EP_KALLOC_FAIL` / `EP_UVMALLOC` / `EP_FORK_ALLOC`
 - `EP_ALLOCPROC_TRAPFRAME` / `EP_ALLOCPROC_PAGETABLE`
 - `EP_FORK_UVMCOPY` / `EP_EXEC_LOADSEG`
-- `EP_PIPEALLOC` / `EP_FILEALLOC`
-- `EP_OPEN_NAMEI` / `EP_OPEN_CREATE`
-- `EP_COPYIN_ARG` / `EP_COPYOUT_FD`
+- `EP_PIPEALLOC` / `EP_FILEALLOC` / `EP_OPEN_NAMEI`
+- `EP_COPYIN_PARTIAL` / `EP_COPYOUT_PARTIAL`
 - `EP_DISK_STATUS` / `EP_BGET_NOBUF`
 
 覆盖率 = 已命中的 `EP_*` 数 / 已布防故障点关联的 `EP_*` 总数。
 
 ### 2.3 恢复语义 oracle
 
-每次运行判定：
+当前 MVP 每次运行判定：
 
 - `PANIC`：串口出现 panic / QEMU 异常退出；
 - `HANG`：超过超时仍无 prompt；
 - `LEAK`：`kalloc` 记账未回到基线；
-- `FS_CORRUPT`：运行后文件系统一致性检查失败；
-- `CONTRACT`：syscall 失败但返回值 >= 0，或失败后状态残留；
 - `RECOVERED`：干净失败且无上述问题。
+
+`FS_CORRUPT`（文件系统一致性）与 `CONTRACT`（syscall 契约/部分状态）是**设计目标**，
+当前 `campaign.py` 尚未实现，见 `docs/03-架构设计.md` 与 `docs/06-安全与鲁棒性.md` 的边界说明。
 
 ## 3. 快速开始
 
@@ -157,6 +158,7 @@ faultlens/
 | coverage | **14** | **56** | 21 | 3 | 0 |
 
 覆盖引导用约 54% 的注入覆盖更多错误路径，并命中 random 未命中的 `EP_COPYOUT_PARTIAL`。
+控制变量 E2b（固定 `workload=mixed`）同样得到 14 EP/73 inj vs 13 EP/118 inj，方向一致，排除了 workload 组合的混淆。
 
 ![覆盖增长](experiments/results/e2/analysis/coverage_cumulative.png)
 
@@ -167,12 +169,12 @@ faultlens/
 | baseline-disk（`FI_DISK_HARDEN=0`） | 0/10 | 10/10 |
 | hardened（`FI_DISK_HARDEN=1`） | **4/10** | 6/10 |
 
-瞬态错误（rate 1/16、1/32）可重试恢复；持久错误（rate 1/4、1/8、1）重试 3 次后 fail-stop。
+瞬态错误（rate 1/16、1/32）可重试恢复；持久错误（rate 1/4、1/8、1）在最多 3 次尝试（2 次重试）后 fail-stop。
 
 ### 5.3 其他
 
 - **E0 基线**：10/10 RECOVERED，无泄漏。
-- **E4 安全/鲁棒性**：6/6 PASS（错误 magic、分配耗尽、bget 耗尽（预期 panic，作为 DoS 发现）、磁盘持久/瞬态错误）。
+- **E4 安全/鲁棒性**：6/6 PASS（错误 magic、分配耗尽、bget 注入 panic（自然耗尽未验证）、磁盘持久/瞬态错误）。
 - **E5 确定性**：同 seed/workload 6/6 结果一致。
 - **E6 开销**：`hardened` vs `no-fi` 中位 ticks 25 vs 23（+8.7%，QEMU 噪声较大，仅数量级参考）。
 
