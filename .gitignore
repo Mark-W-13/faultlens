@@ -70,3 +70,6 @@ desktop.ini
 # Local notes (private, not part of deliverable)
 notes/private/
 *.local.md
+
+# Generated HTML for the PDF build (PDF is committed)
+docs/FaultLens-design.html
