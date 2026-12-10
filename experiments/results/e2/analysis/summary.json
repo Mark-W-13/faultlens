@@ -54,6 +54,7 @@
       "panic": 3,
       "leak": 0,
       "contract": 0,
+      "fs_corrupt": 0,
       "hang": 0,
       "error": 0
     },
@@ -111,6 +112,7 @@
       "panic": 3,
       "leak": 0,
       "contract": 0,
+      "fs_corrupt": 0,
       "hang": 0,
       "error": 0
     }
