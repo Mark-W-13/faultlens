@@ -72,7 +72,8 @@ CFLAGS = -Wall -Werror -Wno-unknown-attributes -O -fno-omit-frame-pointer -ggdb 
 # the first injected disk error (used for before/after experiments).
 FI_ENABLE ?= 1
 FI_DISK_HARDEN ?= 1
-CFLAGS += -DFI_ENABLE=$(FI_ENABLE) -DFI_DISK_HARDEN=$(FI_DISK_HARDEN)
+FI_BGET_WAIT ?= 1
+CFLAGS += -DFI_ENABLE=$(FI_ENABLE) -DFI_DISK_HARDEN=$(FI_DISK_HARDEN) -DFI_BGET_WAIT=$(FI_BGET_WAIT)
 CFLAGS += $(DETFLAGS)
 CFLAGS += -march=rv64gc
 CFLAGS += -std=gnu99

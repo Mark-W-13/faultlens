@@ -8,6 +8,7 @@ TOOLPREFIX="${TOOLPREFIX:-riscv64-linux-gnu-}"
 JOBS="${JOBS:-$(nproc 2>/dev/null || echo 4)}"
 FI_ENABLE="${FI_ENABLE:-1}"
 FI_DISK_HARDEN="${FI_DISK_HARDEN:-1}"
+FI_BGET_WAIT="${FI_BGET_WAIT:-1}"
 
 if [[ ! -d "$XV6" ]]; then
   echo "缺少 xv6 基线：$XV6" >&2
@@ -16,11 +17,11 @@ fi
 
 echo "[build] xv6 = $XV6"
 echo "[build] TOOLPREFIX = $TOOLPREFIX, JOBS = $JOBS"
-echo "[build] FI_ENABLE = $FI_ENABLE, FI_DISK_HARDEN = $FI_DISK_HARDEN"
+echo "[build] FI_ENABLE = $FI_ENABLE, FI_DISK_HARDEN = $FI_DISK_HARDEN, FI_BGET_WAIT = $FI_BGET_WAIT"
 
 make -C "$XV6" clean >/dev/null
 make -C "$XV6" -j"$JOBS" TOOLPREFIX="$TOOLPREFIX" \
-  FI_ENABLE="$FI_ENABLE" FI_DISK_HARDEN="$FI_DISK_HARDEN" \
+  FI_ENABLE="$FI_ENABLE" FI_DISK_HARDEN="$FI_DISK_HARDEN" FI_BGET_WAIT="$FI_BGET_WAIT" \
   kernel/kernel fs.img
 
 echo "[build] done:"

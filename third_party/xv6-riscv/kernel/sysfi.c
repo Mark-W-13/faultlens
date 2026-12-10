@@ -17,6 +17,7 @@ sys_fi_body(void)
   uint64 seed;
   uint64 ubuf;
   int max;
+  int n;
   struct fi_stats st;
   struct proc *p = myproc();
 
@@ -43,6 +44,20 @@ sys_fi_body(void)
     if (magic != FI_MAGIC)
       return -1;
     fi_reset();
+    return 0;
+
+  case FI_OP_HOLD:
+    argaddr(1, &magic);
+    argint(2, &n);
+    if (magic != FI_MAGIC)
+      return -1;
+    return fi_buf_hold(n);
+
+  case FI_OP_RELEASE:
+    argaddr(1, &magic);
+    if (magic != FI_MAGIC)
+      return -1;
+    fi_buf_release();
     return 0;
 
   case FI_OP_STATS:

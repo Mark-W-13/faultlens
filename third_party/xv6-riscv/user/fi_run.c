@@ -34,6 +34,18 @@ do_stats(void)
   return fi(FI_OP_STATS, (uint64)&st, (uint64)sizeof(st), 0, 0, 0);
 }
 
+static int
+do_hold(int n)
+{
+  return fi(FI_OP_HOLD, FI_MAGIC, (uint64)n, 0, 0, 0);
+}
+
+static int
+do_release(void)
+{
+  return fi(FI_OP_RELEASE, FI_MAGIC, 0, 0, 0, 0);
+}
+
 static void
 print_stats(void)
 {
@@ -49,10 +61,10 @@ print_stats(void)
   printf("FI_RESULT {\"model\":%d,\"point\":%d,\"rate\":%d,\"seed\":%ld,"
          "\"seq\":%ld,\"injections\":%ld,\"ep_bitmap\":%ld,"
          "\"kalloc_pages\":%ld,\"kalloc_base\":%ld,\"disk_errors\":%ld,"
-         "\"contract_code\":%d}\n",
+         "\"contract_code\":%d,\"bget_waits\":%ld}\n",
          st.model, st.point, st.rate, st.seed, st.seq, st.injections,
          st.ep_bitmap, st.kalloc_pages, st.kalloc_base, st.disk_errors,
-         contract_code);
+         contract_code, st.bget_waits);
 }
 
 static void
@@ -150,6 +162,46 @@ workload_mixed(int iters)
   workload_pipe(iters);
 }
 
+// Test-only: hold n buffers, fork a child that needs a buffer, wait until it
+// blocks, then release.  Success requires bget_waits > 0 (the wait path ran).
+static void
+holdtest(int n)
+{
+  if (do_hold(n) < 0) {
+    printf("FI_HOLDTEST FAIL hold\n");
+    return;
+  }
+
+  int pid = fork();
+  if (pid == 0) {
+    int fd = open("fi_tmp", O_CREATE | O_RDWR);
+    int ok = 0;
+    if (fd >= 0) {
+      write(fd, "x", 1);
+      close(fd);
+      unlink("fi_tmp");
+      ok = 1;
+    }
+    exit(ok ? 0 : 1);
+  }
+  if (pid < 0) {
+    do_release();
+    printf("FI_HOLDTEST FAIL fork\n");
+    return;
+  }
+
+  // Give the child time to reach bget and sleep on the empty cache.
+  pause(50);
+  do_release();
+
+  int xstate = -1;
+  wait(&xstate);
+  do_stats();
+  printf("FI_HOLDTEST %s waits=%ld\n", xstate == 0 ? "OK" : "FAIL",
+         st.bget_waits);
+  do_reset();
+}
+
 static void
 run_workload(char *workload, int iters)
 {
@@ -173,7 +225,7 @@ int
 main(int argc, char **argv)
 {
   if (argc < 2) {
-    printf("usage: fi_run ping|stats|reset|run ...\n");
+    printf("usage: fi_run ping|stats|reset|baseline|holdtest|run ...\n");
     exit(1);
   }
 
@@ -207,6 +259,13 @@ main(int argc, char **argv)
     int t1 = uptime();
     printf("FI_TIME %d\n", t1 - t0);
     print_stats();
+    exit(0);
+  }
+
+  if (strcmp(argv[1], "holdtest") == 0 && argc >= 3) {
+    int n = atoi(argv[2]);
+    printf("FI_HOLDTEST_START n=%d\n", n);
+    holdtest(n);
     exit(0);
   }
 

@@ -21,6 +21,12 @@
 
 #define FI_DISK_MAX_RETRY 3
 
+// Buffer-cache exhaustion hardening: wait for a buffer instead of panicking.
+// Build with -DFI_BGET_WAIT=0 to reproduce the original panic path.
+#ifndef FI_BGET_WAIT
+#define FI_BGET_WAIT 1
+#endif
+
 // Magic token required by fi_arm/fi_reset. It is not a security boundary
 // against a privileged attacker; it keeps accidental calls from arming the
 // injector. The real boundary is the compile-time FI_ENABLE switch.
@@ -82,6 +88,8 @@ enum fi_op {
   FI_OP_STATS = 1,
   FI_OP_RESET = 2,
   FI_OP_PING = 3,
+  FI_OP_HOLD = 4,   // test-only: hold n buffers to exhaust the cache
+  FI_OP_RELEASE = 5 // test-only: release held buffers
 };
 
 struct fi_point_stat {
@@ -106,6 +114,7 @@ struct fi_stats {
   uint64 kalloc_pages;
   uint64 kalloc_base;
   uint64 disk_errors;
+  uint64 bget_waits;
   struct fi_point_stat points[FI_PT_MAX];
 };
 

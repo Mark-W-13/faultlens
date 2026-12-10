@@ -4,7 +4,7 @@ XV6 := $(ROOT)/third_party/xv6-riscv
 TOOLPREFIX ?= riscv64-linux-gnu-
 JOBS ?= $(shell nproc 2>/dev/null || echo 4)
 
-.PHONY: all setup build variants run test clean exp plots patches security overhead help
+.PHONY: all setup build variants run test clean exp plots patches security bget overhead help
 
 all: build
 
@@ -18,6 +18,7 @@ help:
 	@echo "  make exp      运行实验（CONFIG=...）"
 	@echo "  make plots    生成图表"
 	@echo "  make security 运行安全/鲁棒性矩阵"
+	@echo "  make bget     运行 bget 自然耗尽 before/after"
 	@echo "  make overhead 运行注入层开销测试"
 	@echo "  make patches  导出相对 xv6 baseline 的补丁"
 	@echo "  make clean    清理构建产物"
@@ -31,6 +32,7 @@ build:
 variants:
 	bash scripts/build_variant.sh hardened
 	FI_DISK_HARDEN=0 bash scripts/build_variant.sh baseline-disk
+	FI_BGET_WAIT=0 bash scripts/build_variant.sh baseline-bget
 	FI_ENABLE=0 bash scripts/build_variant.sh no-fi
 
 run: build
@@ -47,6 +49,9 @@ plots:
 
 security:
 	python3 src/host/security_test.py
+
+bget:
+	python3 src/host/bget_test.py
 
 overhead:
 	python3 src/host/overhead_test.py

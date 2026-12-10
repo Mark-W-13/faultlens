@@ -183,6 +183,7 @@ def run_one(
     kalloc_delta = 0
     disk_errors = 0
     contract_code = 0
+    bget_waits = 0
     notes = error
 
     if "panic" in text:
@@ -195,6 +196,7 @@ def run_one(
         kalloc_delta = int(result.get("kalloc_pages", 0)) - int(result.get("kalloc_base", 0))
         disk_errors = int(result.get("disk_errors", 0))
         contract_code = int(result.get("contract_code", 0))
+        bget_waits = int(result.get("bget_waits", 0))
         if kalloc_delta != 0:
             outcome = "LEAK"
         elif contract_code != 0:
@@ -220,6 +222,7 @@ def run_one(
         "kalloc_delta": kalloc_delta,
         "disk_errors": disk_errors,
         "contract_code": contract_code,
+        "bget_waits": bget_waits,
         "outcome": outcome,
         "duration_ms": duration_ms,
         "commit": cfg["_commit"],

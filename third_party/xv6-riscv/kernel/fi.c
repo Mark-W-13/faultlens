@@ -12,8 +12,11 @@
 #include "param.h"
 #include "memlayout.h"
 #include "spinlock.h"
+#include "sleeplock.h"
 #include "riscv.h"
 #include "defs.h"
+#include "fs.h"
+#include "buf.h"
 #include "fi.h"
 
 #define FI_DEFAULT_MAX_INJ 100000
@@ -35,8 +38,14 @@ static struct {
   uint64 kalloc_pages;
   uint64 kalloc_base;
   uint64 disk_errors;
+  uint64 bget_waits;
   struct fi_point_stat points[FI_PT_MAX];
 } fi;
+
+// Test-only buffer hold set: hold NBUF buffers to force natural cache
+// exhaustion, then release them and verify that a waiter makes progress.
+static struct buf *fi_held[NBUF];
+static int fi_nheld;
 
 static int
 fi_point_model(int pt)
@@ -117,6 +126,7 @@ fi_arm(int model, int point, int rate, uint64 seed)
   memset(fi.ep_hits, 0, sizeof(fi.ep_hits));
   memset(fi.points, 0, sizeof(fi.points));
   fi.disk_errors = 0;
+  fi.bget_waits = 0;
   fi.kalloc_base = fi.kalloc_pages;
   release(&fi.lock);
   return 1;
@@ -139,6 +149,7 @@ fi_reset(void)
   memset(fi.ep_hits, 0, sizeof(fi.ep_hits));
   memset(fi.points, 0, sizeof(fi.points));
   fi.disk_errors = 0;
+  fi.bget_waits = 0;
   fi.kalloc_base = fi.kalloc_pages;
   release(&fi.lock);
 }
@@ -266,6 +277,45 @@ fi_disk_error(void)
 }
 
 void
+fi_bget_wait(void)
+{
+  if (!fi.ready)
+    return;
+  acquire(&fi.lock);
+  fi.bget_waits++;
+  release(&fi.lock);
+}
+
+// Test-only: hold n distinct buffers to force the cache-empty path.
+int
+fi_buf_hold(int n)
+{
+#if !FI_ENABLE
+  (void)n;
+  return -1;
+#endif
+  if (!fi.ready || n <= 0 || n > NBUF)
+    return -1;
+  while (fi_nheld < n && fi_nheld < NBUF) {
+    struct buf *b = bread(0, 1000 + fi_nheld);
+    if (b == 0)
+      break;
+    fi_held[fi_nheld++] = b;
+  }
+  return fi_nheld;
+}
+
+void
+fi_buf_release(void)
+{
+  while (fi_nheld > 0) {
+    struct buf *b = fi_held[--fi_nheld];
+    fi_held[fi_nheld] = 0;
+    brelse(b);
+  }
+}
+
+void
 fi_kalloc_account(int delta)
 {
 #if !FI_ENABLE
@@ -303,6 +353,7 @@ fi_get_stats(struct fi_stats *out)
   out->kalloc_pages = fi.kalloc_pages;
   out->kalloc_base = fi.kalloc_base;
   out->disk_errors = fi.disk_errors;
+  out->bget_waits = fi.bget_waits;
   memmove(out->points, fi.points, sizeof(fi.points));
   release(&fi.lock);
 }

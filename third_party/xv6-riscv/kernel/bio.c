@@ -60,38 +60,53 @@ bget(uint dev, uint blockno)
 {
   struct buf *b;
 
+  // FI_PT_BGET_NOBUF is a deliberately forced panic: it keeps a deterministic
+  // "old xv6 behavior" test point even when FI_BGET_WAIT hardens the natural
+  // exhaustion path below.
   if (fi_should_fail(FI_PT_BGET_NOBUF)) {
     fi_hit(EP_BGET_NOBUF);
     panic("bget: no buffers");
   }
 
-  acquire(&bcache.lock);
+  for (;;) {
+    acquire(&bcache.lock);
 
-  // Is the block already cached?
-  for (b = bcache.head.next; b != &bcache.head; b = b->next) {
-    if (b->dev == dev && b->blockno == blockno) {
-      b->refcnt++;
-      release(&bcache.lock);
-      acquiresleep(&b->lock);
-      return b;
+    // Is the block already cached?
+    for (b = bcache.head.next; b != &bcache.head; b = b->next) {
+      if (b->dev == dev && b->blockno == blockno) {
+        b->refcnt++;
+        release(&bcache.lock);
+        acquiresleep(&b->lock);
+        return b;
+      }
     }
-  }
 
-  // Not cached.
-  // Recycle the least recently used (LRU) unused buffer.
-  for (b = bcache.head.prev; b != &bcache.head; b = b->prev) {
-    if (b->refcnt == 0) {
-      b->dev = dev;
-      b->blockno = blockno;
-      b->valid = 0;
-      b->refcnt = 1;
-      release(&bcache.lock);
-      acquiresleep(&b->lock);
-      return b;
+    // Not cached.
+    // Recycle the least recently used (LRU) unused buffer.
+    for (b = bcache.head.prev; b != &bcache.head; b = b->prev) {
+      if (b->refcnt == 0) {
+        b->dev = dev;
+        b->blockno = blockno;
+        b->valid = 0;
+        b->refcnt = 1;
+        release(&bcache.lock);
+        acquiresleep(&b->lock);
+        return b;
+      }
     }
+
+#if FI_BGET_WAIT
+    // No free buffer: wait for brelse() to wake us, then retry.
+    fi_bget_wait();
+    sleep_prepare(&bcache);
+    release(&bcache.lock);
+    sleep();
+#else
+    fi_hit(EP_BGET_NOBUF);
+    release(&bcache.lock);
+    panic("bget: no buffers");
+#endif
   }
-  fi_hit(EP_BGET_NOBUF);
-  panic("bget: no buffers");
 }
 
 // Return a locked buf with the contents of the indicated block.
@@ -131,13 +146,14 @@ brelse(struct buf *b)
   acquire(&bcache.lock);
   b->refcnt--;
   if (b->refcnt == 0) {
-    // no one is waiting for it.
+    // The buffer is free again: wake any bget waiter.
     b->next->prev = b->prev;
     b->prev->next = b->next;
     b->next = bcache.head.next;
     b->prev = &bcache.head;
     bcache.head.next->prev = b;
     bcache.head.next = b;
+    wakeup(&bcache);
   }
 
   release(&bcache.lock);
