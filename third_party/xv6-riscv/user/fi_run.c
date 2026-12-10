@@ -1,0 +1,183 @@
+// FaultLens user-space driver.
+//
+// Usage:
+//   fi_run ping
+//   fi_run stats
+//   fi_run reset
+//   fi_run run <alloc|file|pipe|mixed> <model> <point> <rate> <seed> [iters]
+#include "kernel/types.h"
+#include "kernel/stat.h"
+#include "kernel/fcntl.h"
+#include "kernel/fi.h"
+#include "user/user.h"
+
+static struct fi_stats st;
+
+static int
+do_arm(int model, int point, int rate, uint64 seed)
+{
+  return fi(FI_OP_ARM, FI_MAGIC, (uint64)model, (uint64)point,
+            (uint64)rate, seed);
+}
+
+static int
+do_reset(void)
+{
+  return fi(FI_OP_RESET, FI_MAGIC, 0, 0, 0, 0);
+}
+
+static int
+do_stats(void)
+{
+  return fi(FI_OP_STATS, (uint64)&st, (uint64)sizeof(st), 0, 0, 0);
+}
+
+static void
+print_stats(void)
+{
+  if (do_stats() < 0) {
+    printf("FI_STATS_FAIL\n");
+    return;
+  }
+  // Disarm before printing: the printf write path itself performs a copyin,
+  // which must not be faulted after the workload has finished.
+  do_reset();
+
+  printf("FI_RESULT {\"model\":%d,\"point\":%d,\"rate\":%d,\"seed\":%ld,"
+         "\"seq\":%ld,\"injections\":%ld,\"ep_bitmap\":%ld,"
+         "\"kalloc_pages\":%ld,\"kalloc_base\":%ld,\"disk_errors\":%ld}\n",
+         st.model, st.point, st.rate, st.seed, st.seq, st.injections,
+         st.ep_bitmap, st.kalloc_pages, st.kalloc_base, st.disk_errors);
+}
+
+static void
+workload_alloc(int iters)
+{
+  int total = 0;
+
+  for (int i = 0; i < iters; i++) {
+    int pid = fork();
+    if (pid == 0)
+      exit(0);
+    if (pid > 0)
+      wait(0);
+
+    char *p = sbrk(4096);
+    if (p != SBRK_ERROR)
+      total += 4096;
+  }
+
+  if (total > 0)
+    sbrk(-total);
+}
+
+static void
+workload_file(int iters)
+{
+  for (int i = 0; i < iters; i++) {
+    int fd = open("fi_tmp", O_CREATE | O_RDWR);
+    if (fd < 0)
+      continue;
+    write(fd, "x", 1);
+    close(fd);
+
+    fd = open("fi_tmp", O_RDONLY);
+    if (fd >= 0) {
+      char c;
+      read(fd, &c, 1);
+      close(fd);
+    }
+    unlink("fi_tmp");
+  }
+}
+
+static void
+workload_pipe(int iters)
+{
+  for (int i = 0; i < iters; i++) {
+    int fds[2];
+    if (pipe(fds) < 0)
+      continue;
+    char c;
+    if (write(fds[1], "x", 1) == 1)
+      read(fds[0], &c, 1);
+    close(fds[0]);
+    close(fds[1]);
+  }
+}
+
+static void
+workload_mixed(int iters)
+{
+  workload_alloc(iters / 2 > 0 ? iters / 2 : 1);
+  workload_file(iters);
+  workload_pipe(iters);
+}
+
+int
+main(int argc, char **argv)
+{
+  if (argc < 2) {
+    printf("usage: fi_run ping|stats|reset|run ...\n");
+    exit(1);
+  }
+
+  if (strcmp(argv[1], "ping") == 0) {
+    printf("FI_PING %d\n", fi(FI_OP_PING, 0, 0, 0, 0, 0));
+    exit(0);
+  }
+
+  if (strcmp(argv[1], "stats") == 0) {
+    print_stats();
+    exit(0);
+  }
+
+  if (strcmp(argv[1], "reset") == 0) {
+    if (do_reset() < 0) {
+      printf("FI_RESET_FAIL\n");
+      exit(1);
+    }
+    printf("FI_RESET_OK\n");
+    exit(0);
+  }
+
+  if (strcmp(argv[1], "run") != 0 || argc < 7) {
+    printf("usage: fi_run run <alloc|file|pipe|mixed> <model> <point> <rate> <seed> [iters]\n");
+    exit(1);
+  }
+
+  char *workload = argv[2];
+  int model = atoi(argv[3]);
+  int point = atoi(argv[4]);
+  int rate = atoi(argv[5]);
+  uint64 seed = (uint64)atoi(argv[6]);
+  int iters = argc > 7 ? atoi(argv[7]) : 16;
+
+  printf("FI_ARMED workload=%s model=%d point=%d rate=%d seed=%ld iters=%d\n",
+         workload, model, point, rate, seed, iters);
+
+  if (do_reset() < 0) {
+    printf("FI_RESET_FAIL\n");
+    exit(1);
+  }
+  if (do_arm(model, point, rate, seed) < 0) {
+    printf("FI_ARM_FAIL\n");
+    exit(1);
+  }
+
+  if (strcmp(workload, "alloc") == 0)
+    workload_alloc(iters);
+  else if (strcmp(workload, "file") == 0)
+    workload_file(iters);
+  else if (strcmp(workload, "pipe") == 0)
+    workload_pipe(iters);
+  else if (strcmp(workload, "mixed") == 0)
+    workload_mixed(iters);
+  else {
+    printf("FI_UNKNOWN_WORKLOAD %s\n", workload);
+    exit(1);
+  }
+
+  print_stats();
+  exit(0);
+}

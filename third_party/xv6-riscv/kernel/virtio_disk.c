@@ -212,8 +212,10 @@ alloc3_desc(int *idx)
   return 0;
 }
 
-void
-virtio_disk_rw(struct buf *b, int write)
+// Submit one request and wait for completion.
+// Returns 0 on success, 1 if the device reported an I/O error.
+static int
+virtio_disk_rw_once(struct buf *b, int write)
 {
   uint64 sector = b->blockno * (BSIZE / 512);
 
@@ -295,6 +297,25 @@ virtio_disk_rw(struct buf *b, int write)
   free_chain(idx[0]);
 
   release(&disk.vdisk_lock);
+
+  return __atomic_load_n(&b->disk_err, __ATOMIC_ACQUIRE) ? 1 : 0;
+}
+
+// Retry transient I/O errors; fail-stop only after FI_DISK_MAX_RETRY
+// consecutive errors. With FI_DISK_HARDEN=0, the interrupt handler panics on
+// the first error and this loop is never entered twice.
+void
+virtio_disk_rw(struct buf *b, int write)
+{
+  for (int attempt = 0; attempt < FI_DISK_MAX_RETRY; attempt++) {
+    __atomic_store_n(&b->disk_err, 0, __ATOMIC_RELEASE);
+    if (virtio_disk_rw_once(b, write) == 0)
+      return;
+    if (attempt + 1 < FI_DISK_MAX_RETRY)
+      printk("fi: disk I/O error, retry %d/%d block=%d\n", attempt + 1,
+             FI_DISK_MAX_RETRY - 1, b->blockno);
+  }
+  panic("fi: persistent disk I/O error");
 }
 
 void
@@ -319,8 +340,25 @@ virtio_disk_intr()
     io_fence();
     int id = disk.used->ring[disk.used_idx % NUM].id;
 
-    if (disk.info[id].status != 0)
+    // FaultLens: optionally make the device report an I/O error.
+    if (fi_should_fail(FI_PT_DISK))
+      disk.info[id].status = 1;
+
+    if (disk.info[id].status != 0) {
+      fi_disk_error();
+#if FI_DISK_HARDEN
+      // Wake the waiter with an error; virtio_disk_rw() decides whether to
+      // retry or fail-stop. Do not panic on a single transient error.
+      struct buf *b = disk.info[id].b;
+      __atomic_store_n(&b->disk_err, 1, __ATOMIC_RELEASE);
+      b->disk = 0;
+      wakeup(b);
+      disk.used_idx += 1;
+      continue;
+#else
       panic("virtio_disk_intr status");
+#endif
+    }
 
     struct buf *b = disk.info[id].b;
     b->disk = 0; // disk is done with buf

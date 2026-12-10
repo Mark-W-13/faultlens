@@ -40,6 +40,7 @@ filealloc(void)
     }
   }
   release(&ftable.lock);
+  fi_hit(EP_FILEALLOC);
   return 0;
 }
 

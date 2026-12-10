@@ -60,6 +60,8 @@ kfree(void *pa)
   r->next = kmem.freelist;
   kmem.freelist = r;
   release(&kmem.lock);
+
+  fi_kalloc_account(-1);
 }
 
 // Allocate one 4096-byte page of physical memory.
@@ -70,13 +72,20 @@ kalloc(void)
 {
   struct run *r;
 
+  if (fi_should_fail(FI_PT_KALLOC)) {
+    fi_hit(EP_KALLOC_FAIL);
+    return 0;
+  }
+
   acquire(&kmem.lock);
   r = kmem.freelist;
   if (r)
     kmem.freelist = r->next;
   release(&kmem.lock);
 
-  if (r)
+  if (r) {
+    fi_kalloc_account(1);
     memset((char *)r, 5, PGSIZE); // fill with junk
+  }
   return (void *)r;
 }

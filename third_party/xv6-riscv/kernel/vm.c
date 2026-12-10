@@ -227,12 +227,14 @@ uvmalloc(pagetable_t pagetable, uint64 oldsz, uint64 newsz, int xperm)
   for (a = oldsz; a < newsz; a += PGSIZE) {
     mem = kalloc();
     if (mem == 0) {
+      fi_hit(EP_UVMALLOC);
       uvmdealloc(pagetable, a, oldsz);
       return 0;
     }
     memset(mem, 0, PGSIZE);
     if (mappages(pagetable, a, PGSIZE, (uint64)mem, PTE_R | PTE_U | xperm) !=
         0) {
+      fi_hit(EP_UVMALLOC);
       kfree(mem);
       uvmdealloc(pagetable, a, oldsz);
       return 0;
@@ -321,6 +323,7 @@ uvmcopy(pagetable_t old, pagetable_t new, uint64 sz)
   return 0;
 
 err:
+  fi_hit(EP_FORK_UVMCOPY);
   uvmunmap(new, 0, i / PGSIZE, 1);
   return -1;
 }
@@ -346,6 +349,9 @@ copyout(pagetable_t pagetable, uint64 psz, uint64 dstva, char *src, uint64 len)
 {
   uint64 n, va0, pa0;
   pte_t *pte;
+  uint64 fail_at = 0;
+  uint64 copied = 0;
+  int inject = fi_copy_should_fail(1, len, &fail_at);
 
   while (len > 0) {
     va0 = PGROUNDDOWN(dstva);
@@ -367,11 +373,19 @@ copyout(pagetable_t pagetable, uint64 psz, uint64 dstva, char *src, uint64 len)
     n = PGSIZE - (dstva - va0);
     if (n > len)
       n = len;
+    if (inject && copied + n > fail_at)
+      n = fail_at - copied;
     memmove((void *)(pa0 + (dstva - va0)), src, n);
 
+    copied += n;
     len -= n;
     src += n;
     dstva = va0 + PGSIZE;
+
+    if (inject && copied >= fail_at) {
+      fi_hit(EP_COPYOUT_PARTIAL);
+      return -1;
+    }
   }
   return 0;
 }
@@ -383,6 +397,9 @@ int
 copyin(pagetable_t pagetable, uint64 psz, char *dst, uint64 srcva, uint64 len)
 {
   uint64 n, va0, pa0;
+  uint64 fail_at = 0;
+  uint64 copied = 0;
+  int inject = fi_copy_should_fail(0, len, &fail_at);
 
   while (len > 0) {
     va0 = PGROUNDDOWN(srcva);
@@ -395,11 +412,19 @@ copyin(pagetable_t pagetable, uint64 psz, char *dst, uint64 srcva, uint64 len)
     n = PGSIZE - (srcva - va0);
     if (n > len)
       n = len;
+    if (inject && copied + n > fail_at)
+      n = fail_at - copied;
     memmove(dst, (void *)(pa0 + (srcva - va0)), n);
 
+    copied += n;
     len -= n;
     dst += n;
     srcva = va0 + PGSIZE;
+
+    if (inject && copied >= fail_at) {
+      fi_hit(EP_COPYIN_PARTIAL);
+      return -1;
+    }
   }
   return 0;
 }

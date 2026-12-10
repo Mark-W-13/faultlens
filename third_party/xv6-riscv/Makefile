@@ -28,7 +28,9 @@ OBJS = \
   $K/sysfile.o \
   $K/kernelvec.o \
   $K/plic.o \
-  $K/virtio_disk.o
+  $K/virtio_disk.o \
+  $K/fi.o \
+  $K/sysfi.o
 
 # riscv64-unknown-elf- or riscv64-linux-gnu-
 # perhaps in /opt/riscv/bin
@@ -64,6 +66,13 @@ OBJDUMP = $(TOOLPREFIX)objdump
 DETFLAGS = -ffile-prefix-map=$(CURDIR)=.
 
 CFLAGS = -Wall -Werror -Wno-unknown-attributes -O -fno-omit-frame-pointer -ggdb -gdwarf-2
+
+# FaultLens build switches. FI_ENABLE=0 produces a baseline-like kernel with
+# the injector compiled out; FI_DISK_HARDEN=0 reproduces the original panic on
+# the first injected disk error (used for before/after experiments).
+FI_ENABLE ?= 1
+FI_DISK_HARDEN ?= 1
+CFLAGS += -DFI_ENABLE=$(FI_ENABLE) -DFI_DISK_HARDEN=$(FI_DISK_HARDEN)
 CFLAGS += $(DETFLAGS)
 CFLAGS += -march=rv64gc
 CFLAGS += -std=gnu99
@@ -151,6 +160,7 @@ UPROGS=\
 	$U/_forphan\
 	$U/_dorphan\
 	$U/_sync\
+	$U/_fi_run\
 
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)

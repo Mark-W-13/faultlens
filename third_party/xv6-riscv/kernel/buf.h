@@ -1,6 +1,7 @@
 struct buf {
-  int valid; // has data been read from disk?
-  int disk;  // does disk "own" buf?
+  int valid;    // has data been read from disk?
+  int disk;     // does disk "own" buf?
+  int disk_err; // set by the interrupt handler on an I/O error
   uint dev;
   uint blockno;
   struct sleeplock lock;

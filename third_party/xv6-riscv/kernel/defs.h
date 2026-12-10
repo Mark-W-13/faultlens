@@ -10,6 +10,22 @@ struct sleeplock;
 struct stat;
 struct superblock;
 
+// fi.c
+#include "fi.h"
+void            fi_init(void);
+int             fi_arm(int, int, int, uint64);
+void            fi_reset(void);
+int             fi_should_fail(int);
+int             fi_copy_should_fail(int, uint64, uint64*);
+uint64          fi_random_below(uint64);
+void            fi_hit(int);
+void            fi_suspend(void);
+void            fi_resume(void);
+void            fi_disk_error(void);
+void            fi_kalloc_account(int);
+void            fi_get_stats(struct fi_stats*);
+uint64          sys_fi(void);
+
 // bio.c
 void            binit(void);
 struct buf*     bread(uint, uint);

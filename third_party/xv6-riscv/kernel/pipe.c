@@ -26,10 +26,14 @@ pipealloc(struct file **f0, struct file **f1)
 
   pi = 0;
   *f0 = *f1 = 0;
-  if ((*f0 = filealloc()) == 0 || (*f1 = filealloc()) == 0)
+  if ((*f0 = filealloc()) == 0 || (*f1 = filealloc()) == 0) {
+    fi_hit(EP_FILEALLOC);
     goto bad;
-  if ((pi = (struct pipe *)kalloc()) == 0)
+  }
+  if ((pi = (struct pipe *)kalloc()) == 0) {
+    fi_hit(EP_PIPEALLOC);
     goto bad;
+  }
   pi->readopen = 1;
   pi->writeopen = 1;
   pi->nwrite = 0;

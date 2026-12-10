@@ -53,8 +53,10 @@ kexec(char *path, char **argv)
   if (elf.magic != ELF_MAGIC)
     goto bad;
 
-  if ((pagetable = proc_pagetable(p)) == 0)
+  if ((pagetable = proc_pagetable(p)) == 0) {
+    fi_hit(EP_ALLOCPROC_PAGETABLE);
     goto bad;
+  }
 
   // Load program into memory.
   for (i = 0, off = elf.phoff; i < elf.phnum; i++, off += sizeof(ph)) {
@@ -70,11 +72,15 @@ kexec(char *path, char **argv)
       goto bad;
     uint64 sz1;
     if ((sz1 = uvmalloc(pagetable, sz, ph.vaddr + ph.memsz,
-                        flags2perm(ph.flags))) == 0)
+                        flags2perm(ph.flags))) == 0) {
+      fi_hit(EP_EXEC_LOADSEG);
       goto bad;
+    }
     sz = sz1;
-    if (loadseg(pagetable, ph.vaddr, ip, ph.off, ph.filesz) < 0)
+    if (loadseg(pagetable, ph.vaddr, ip, ph.off, ph.filesz) < 0) {
+      fi_hit(EP_EXEC_LOADSEG);
       goto bad;
+    }
   }
   iunlockput(ip);
   end_op();
@@ -89,8 +95,10 @@ kexec(char *path, char **argv)
   sz = PGROUNDUP(sz);
   uint64 sz1;
   if ((sz1 = uvmalloc(pagetable, sz, sz + (USERSTACK + 1) * PGSIZE, PTE_W)) ==
-      0)
+      0) {
+    fi_hit(EP_EXEC_LOADSEG);
     goto bad;
+  }
   sz = sz1;
   uvmclear(pagetable, sz - (USERSTACK + 1) * PGSIZE);
   sp = sz;

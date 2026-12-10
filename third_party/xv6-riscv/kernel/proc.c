@@ -127,6 +127,7 @@ found:
 
   // Allocate a trapframe page.
   if ((p->trapframe = (struct trapframe *)kalloc()) == 0) {
+    fi_hit(EP_ALLOCPROC_TRAPFRAME);
     freeproc(p);
     release(&p->lock);
     return 0;
@@ -135,6 +136,7 @@ found:
   // An empty user page table.
   p->pagetable = proc_pagetable(p);
   if (p->pagetable == 0) {
+    fi_hit(EP_ALLOCPROC_PAGETABLE);
     freeproc(p);
     release(&p->lock);
     return 0;
@@ -264,11 +266,13 @@ kfork(void)
 
   // Allocate process.
   if ((np = allocproc()) == 0) {
+    fi_hit(EP_FORK_ALLOC);
     return -1;
   }
 
   // Copy user memory from parent to child.
   if (uvmcopy(p->pagetable, np->pagetable, p->sz) < 0) {
+    fi_hit(EP_FORK_UVMCOPY);
     freeproc(np);
     release(&np->lock);
     return -1;

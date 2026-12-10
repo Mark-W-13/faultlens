@@ -343,11 +343,13 @@ sys_open(void)
   if (omode & O_CREATE) {
     ip = create(path, T_FILE, 0, 0);
     if (ip == 0) {
+      fi_hit(EP_OPEN_NAMEI);
       end_op();
       return -1;
     }
   } else {
     if ((ip = namei(path)) == 0) {
+      fi_hit(EP_OPEN_NAMEI);
       end_op();
       return -1;
     }
@@ -360,12 +362,14 @@ sys_open(void)
   }
 
   if (ip->type == T_DEVICE && (ip->major < 0 || ip->major >= NDEV)) {
+    fi_hit(EP_OPEN_NAMEI);
     iunlockput(ip);
     end_op();
     return -1;
   }
 
   if ((f = filealloc()) == 0 || (fd = fdalloc(f)) < 0) {
+    fi_hit(EP_OPEN_NAMEI);
     if (f)
       fileclose(f);
     iunlockput(ip);
