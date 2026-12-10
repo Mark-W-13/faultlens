@@ -21,6 +21,7 @@ results/    汇总 CSV/JSON/图表（入库）；*/raw/ 原始串口日志（git
 | E6 | 注入层开销 | `src/host/overhead_test.py` | 完成，约 +8.7% ticks |
 | E7 | 磁盘加固 before/after | `configs/e7_baseline_disk.json` / `e7_hardened.json` | 完成，0/10 → 4/10 |
 | E8 | 契约 oracle（sbrk/fork） | `configs/e8_contract.json` | 完成，12/12 无违约 |
+| E9 | bget 自然耗尽 before/after | `src/host/bget_test.py` | 完成，baseline 3/3 panic → hardened 3/3 wait |
 
 ## 复现
 
@@ -28,6 +29,7 @@ results/    汇总 CSV/JSON/图表（入库）；*/raw/ 原始串口日志（git
 # 先构建变体
 scripts/build_variant.sh hardened
 FI_DISK_HARDEN=0 scripts/build_variant.sh baseline-disk
+FI_BGET_WAIT=0 scripts/build_variant.sh baseline-bget
 FI_ENABLE=0 scripts/build_variant.sh no-fi
 
 # 运行一个 campaign
