@@ -4,7 +4,7 @@ XV6 := $(ROOT)/third_party/xv6-riscv
 TOOLPREFIX ?= riscv64-linux-gnu-
 JOBS ?= $(shell nproc 2>/dev/null || echo 4)
 
-.PHONY: all setup build variants run test clean exp plots patches security bget overhead help
+.PHONY: all setup build variants run test clean exp plots patches security bget fsck overhead help
 
 all: build
 
@@ -19,6 +19,7 @@ help:
 	@echo "  make plots    生成图表"
 	@echo "  make security 运行安全/鲁棒性矩阵"
 	@echo "  make bget     运行 bget 自然耗尽 before/after"
+	@echo "  make fsck     校验 xv6 fsck（干净镜像 + 3 种损坏）"
 	@echo "  make overhead 运行注入层开销测试"
 	@echo "  make patches  导出相对 xv6 baseline 的补丁"
 	@echo "  make clean    清理构建产物"
@@ -52,6 +53,9 @@ security:
 
 bget:
 	python3 src/host/bget_test.py
+
+fsck:
+	python3 src/host/fsck_test.py
 
 overhead:
 	python3 src/host/overhead_test.py

@@ -28,6 +28,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fsck import check_fs  # noqa: E402
 from qemu import QemuConfig, QemuSession  # noqa: E402
 
 # Fault point -> model (must match kernel/fi.h).
@@ -212,7 +213,18 @@ def run_one(
     disk_errors = 0
     contract_code = 0
     bget_waits = 0
+    fs_ok = True
+    fs_errors: list[str] = []
     notes = error
+
+    if cfg.get("fsck"):
+        try:
+            fs_res = check_fs(fs)
+            fs_ok = bool(fs_res["ok"])
+            fs_errors = list(fs_res["errors"])
+        except Exception as exc:
+            fs_ok = False
+            fs_errors = [f"fsck exception: {type(exc).__name__}: {exc}"]
 
     if "panic" in text:
         outcome = "PANIC"
@@ -229,6 +241,8 @@ def run_one(
             outcome = "LEAK"
         elif contract_code != 0:
             outcome = "CONTRACT"
+        elif cfg.get("fsck") and not fs_ok:
+            outcome = "FS_CORRUPT"
 
     eps = ep_set(bitmap)
     if outcome == "PANIC":
@@ -251,6 +265,8 @@ def run_one(
         "disk_errors": disk_errors,
         "contract_code": contract_code,
         "bget_waits": bget_waits,
+        "fs_ok": fs_ok,
+        "fs_errors": " | ".join(fs_errors),
         "outcome": outcome,
         "duration_ms": duration_ms,
         "commit": cfg["_commit"],
