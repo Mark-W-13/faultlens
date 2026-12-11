@@ -22,7 +22,7 @@ FaultLens 以 MIT xv6-riscv 为基线，在分配、用户拷贝、块 I/O 等�
 | 队伍ID | W13 |
 | 队伍名 | W13 |
 | 选题方向 | 操作系统原理赛道（故障注入 / 恢复语义 / 错误路径加固） |
-| 项目名称 | FaultLens（GitLab 项目名建议：`OS2026-FaultLens`） |
+| 项目名称 | FaultLens（GitLab 项目名：`OS2026-FaultLens`） |
 | 指导教师 | 赵进 |
 | 参赛队员 | 糜佳超（个人参赛） |
 
