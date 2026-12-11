@@ -36,16 +36,16 @@ TITLE = """
   <div class="kicker">华东区域赛 · 操作系统原理赛道</div>
   <h1 class="title">OS2026-FaultLens</h1>
   <div class="subtitle">FaultLens：面向教学内核的覆盖引导故障注入与鲁棒性评测框架</div>
-  <div class="quote">把“会不会崩”变成“崩在哪、为什么、能否恢复、如何修”。</div>
+  <div class="quote">以可复现故障注入覆盖内核错误路径，以恢复语义判定失败边界，以最小加固闭环验证鲁棒性。</div>
   <table class="meta">
     <tr><td>高校名称</td><td>复旦大学</td></tr>
-    <tr><td>队伍ID / 队伍名</td><td>W13 / W13</td></tr>
+    <tr><td>队伍ID</td><td>T2026102469913944</td></tr>
+    <tr><td>队伍名</td><td>W13</td></tr>
     <tr><td>选题方向</td><td>操作系统原理赛道（故障注入 / 恢复语义 / 错误路径加固）</td></tr>
     <tr><td>项目名称</td><td>FaultLens（GitLab 项目名：OS2026-FaultLens）</td></tr>
     <tr><td>作者</td><td>糜佳超（个人参赛）</td></tr>
     <tr><td>指导教师</td><td>赵进</td></tr>
     <tr><td>基线</td><td>xv6-riscv fa2ddcb（MIT）</td></tr>
-    <tr><td>目标提交</td><td>2026-12-24</td></tr>
     <tr><td>文档版本</td><td>v1.0 · 2026-12-11</td></tr>
   </table>
   <div class="footer-note">源代码、实验数据与复现脚本见提交仓库：<br>
