@@ -152,7 +152,7 @@ python3 src/host/analyze.py --input experiments/results/e2 \
     --out experiments/results/e2/analysis
 ```
 
-> MVP 已完成并跑通：E0 基线、E2/E2b/E2c 随机 vs 覆盖引导 vs UCB、E4 安全矩阵、E6 开销、E7 磁盘加固 before/after、E8 契约 oracle、E9 bget 自然耗尽 before/after、E10 FS 一致性 oracle。
+> MVP 已完成并跑通：E0 基线、E2/E2b/E2c 随机 vs 覆盖引导 vs UCB、E4 安全矩阵、E6 开销、E7 磁盘加固 before/after、E8 契约 oracle、E9 bget 自然耗尽 before/after、E10 FS 一致性 oracle、E11/E12 补充实验。
 > 当前版本为可运行版本；未完成项在 `docs/05-测试与实验.md`、`docs/06-安全与鲁棒性.md` 中明确标注。
 
 ## 4. 仓库结构
@@ -201,6 +201,7 @@ faultlens/
 |---|---:|---:|
 | baseline-disk（`FI_DISK_HARDEN=0`） | 0/10 | 10/10 |
 | hardened（`FI_DISK_HARDEN=1`） | **4/10** | 6/10 |
+| **E12 补充（瞬态 1/16、1/32）** | **20/20** | 0/20 |
 
 瞬态错误（rate 1/16、1/32）可重试恢复；持久错误（rate 1/4、1/8、1）在最多 3 次尝试（2 次重试）后 fail-stop。
 
@@ -209,10 +210,11 @@ faultlens/
 - **E0 基线**：10/10 RECOVERED，无泄漏。
 - **E4 安全/鲁棒性**：6/6 PASS（错误 magic、分配耗尽、bget 注入 panic（forced，模拟旧行为）、磁盘持久/瞬态错误）。
 - **E5 确定性**：同 seed/workload 6/6 结果一致。
-- **E6 开销**：`hardened` vs `no-fi` 中位 ticks 25 vs 23（+8.7%，QEMU 噪声较大，仅数量级参考）。
+- **E6 开销**：15 次重复中位 ticks 28 vs 22（+27.3%）；5 次 pilot 曾为 25 vs 23（+8.7%）。QEMU 噪声大，整体只能给出 10%–30% 量级。
 - **E8 契约 oracle**：12/12 RECOVERED，0 次 `CONTRACT` 违约；覆盖 `sbrk`/`fork` 子集。
-- **E9 bget 自然耗尽**：baseline 3/3 panic；hardened 3/3 等待后完成（`waits=1`）。
+- **E9 bget 自然耗尽**：10 次重复，baseline 10/10 panic；hardened 10/10 等待后完成（`waits=1`）。
 - **E10 FS 一致性**：12/12 运行 fsck 通过；`fsck_test` 能检出 bitmap 泄漏、nlink 不一致、坏目录项。
+- **E11/E12 补充**：F2 部分拷贝 20/20 恢复（18 次有效注入）；F3 瞬态磁盘 20/20 恢复（239 次注入）。
 
 完整表格、图表与分析见：
 

@@ -19,11 +19,13 @@ results/    汇总 CSV/JSON/图表（入库）；*/raw/ 原始串口日志（git
 | E3 | 故障模型对比 | 由 E2 按 model 汇总 | 完成（见 docs/05） |
 | E4 | 安全/鲁棒性矩阵 | `src/host/security_test.py` | 完成，6/6 PASS |
 | E5 | 确定性重复 | `configs/e5_repeat.json` | 完成，6/6 一致 |
-| E6 | 注入层开销 | `src/host/overhead_test.py` | 完成，约 +8.7% ticks |
+| E6 | 注入层开销 | `src/host/overhead_test.py` | 完成，15 reps 中位 +27.3% ticks（10%–30% 量级） |
 | E7 | 磁盘加固 before/after | `configs/e7_baseline_disk.json` / `e7_hardened.json` | 完成，0/10 → 4/10 |
 | E8 | 契约 oracle（sbrk/fork） | `configs/e8_contract.json` | 完成，12/12 无违约 |
-| E9 | bget 自然耗尽 before/after | `src/host/bget_test.py` | 完成，baseline 3/3 panic → hardened 3/3 wait |
+| E9 | bget 自然耗尽 before/after | `src/host/bget_test.py` | 完成，baseline 10/10 panic → hardened 10/10 wait |
 | E10 | FS 一致性 oracle | `configs/e10_fsck.json` + `src/host/fsck_test.py` | 完成，12/12 fsck 通过；3/3 损坏检出 |
+| E11 | 补充 F2 部分拷贝 | `configs/e11_f2.json` | 完成，20/20 恢复，18 次有效注入 |
+| E12 | 补充 F3 瞬态磁盘 | `configs/e12_disk_transient.json` | 完成，20/20 恢复，239 次注入 |
 
 ## 复现
 
