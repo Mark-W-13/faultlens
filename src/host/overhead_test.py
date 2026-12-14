@@ -9,6 +9,7 @@ Runs `fi_run baseline mixed 64` on two variants and reports xv6 uptime ticks:
 from __future__ import annotations
 
 import json
+import os
 import re
 import statistics
 import sys
@@ -20,7 +21,7 @@ from qemu import QemuConfig, QemuSession  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "experiments/results/e6_overhead"
 RAW = OUT / "raw"
-REPEATS = 5
+REPEATS = int(os.getenv("OVERHEAD_REPEATS", "5"))
 
 
 def run_variant(name: str) -> dict:

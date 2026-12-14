@@ -1,22 +1,22 @@
 {
-  "commit": "5b5abd8",
-  "repeats": 3,
+  "commit": "8e69f6a",
+  "repeats": 10,
   "variants": [
     "baseline-bget",
     "hardened"
   ],
   "summary": {
     "baseline-bget": {
-      "runs": 3,
+      "runs": 10,
       "wait_ok": 0,
-      "panic": 3,
+      "panic": 10,
       "waits_total": 0
     },
     "hardened": {
-      "runs": 3,
-      "wait_ok": 3,
+      "runs": 10,
+      "wait_ok": 10,
       "panic": 0,
-      "waits_total": 3
+      "waits_total": 10
     }
   },
   "rows": [
@@ -39,6 +39,48 @@
       "waits": 0
     },
     {
+      "variant": "baseline-bget",
+      "run": 3,
+      "outcome": "PANIC",
+      "waits": 0
+    },
+    {
+      "variant": "baseline-bget",
+      "run": 4,
+      "outcome": "PANIC",
+      "waits": 0
+    },
+    {
+      "variant": "baseline-bget",
+      "run": 5,
+      "outcome": "PANIC",
+      "waits": 0
+    },
+    {
+      "variant": "baseline-bget",
+      "run": 6,
+      "outcome": "PANIC",
+      "waits": 0
+    },
+    {
+      "variant": "baseline-bget",
+      "run": 7,
+      "outcome": "PANIC",
+      "waits": 0
+    },
+    {
+      "variant": "baseline-bget",
+      "run": 8,
+      "outcome": "PANIC",
+      "waits": 0
+    },
+    {
+      "variant": "baseline-bget",
+      "run": 9,
+      "outcome": "PANIC",
+      "waits": 0
+    },
+    {
       "variant": "hardened",
       "run": 0,
       "outcome": "WAIT_OK",
@@ -53,6 +95,48 @@
     {
       "variant": "hardened",
       "run": 2,
+      "outcome": "WAIT_OK",
+      "waits": 1
+    },
+    {
+      "variant": "hardened",
+      "run": 3,
+      "outcome": "WAIT_OK",
+      "waits": 1
+    },
+    {
+      "variant": "hardened",
+      "run": 4,
+      "outcome": "WAIT_OK",
+      "waits": 1
+    },
+    {
+      "variant": "hardened",
+      "run": 5,
+      "outcome": "WAIT_OK",
+      "waits": 1
+    },
+    {
+      "variant": "hardened",
+      "run": 6,
+      "outcome": "WAIT_OK",
+      "waits": 1
+    },
+    {
+      "variant": "hardened",
+      "run": 7,
+      "outcome": "WAIT_OK",
+      "waits": 1
+    },
+    {
+      "variant": "hardened",
+      "run": 8,
+      "outcome": "WAIT_OK",
+      "waits": 1
+    },
+    {
+      "variant": "hardened",
+      "run": 9,
       "outcome": "WAIT_OK",
       "waits": 1
     }

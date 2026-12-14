@@ -1,0 +1,15 @@
+{
+  "name": "e11_f2",
+  "repo": ".",
+  "kernel": "build/variants/hardened/kernel",
+  "fs": "build/variants/hardened/fs.img",
+  "points": [9, 10],
+  "rates": [4, 8],
+  "seeds": [11, 22, 33, 44, 55],
+  "strategies": ["random"],
+  "iters": 10,
+  "max_runs": 20,
+  "timeout": 20,
+  "smp": 1,
+  "mem": "128M"
+}

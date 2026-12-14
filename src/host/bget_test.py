@@ -9,6 +9,7 @@ completes (bget_waits > 0).
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -20,7 +21,7 @@ from qemu import QemuConfig, QemuSession  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "experiments/results/e9_bget"
 RAW = OUT / "raw"
-REPEATS = 3
+REPEATS = int(os.getenv("BGET_REPEATS", "3"))
 VARIANTS = ["baseline-bget", "hardened"]
 
 
