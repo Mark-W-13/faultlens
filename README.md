@@ -37,7 +37,7 @@ FaultLens 以 MIT xv6-riscv 为基线，在分配、用户拷贝、块 I/O 等�
 
 ## 提交材料
 
-- 设计文档：[docs/FaultLens-design.pdf](docs/FaultLens-design.pdf)（56 页，含设计思路、代码实现、实验结果与边界）
+- 设计文档：[docs/FaultLens-design.pdf](docs/FaultLens-design.pdf)（54 页，含设计思路、代码实现、实验结果与边界）
 - 完整工程：本仓库；构建与运行见 [快速开始](#3-快速开始)
 - 演示视频：待补充（完成后在本文档与设计文档中放百度网盘链接）
 
