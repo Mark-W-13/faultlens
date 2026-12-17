@@ -26,6 +26,7 @@ results/    汇总 CSV/JSON/图表（入库）；*/raw/ 原始串口日志（git
 | E10 | FS 一致性 oracle | `configs/e10_fsck.json` + `src/host/fsck_test.py` | 完成，12/12 fsck 通过；3/3 损坏检出 |
 | E11 | 补充 F2 部分拷贝 | `configs/e11_f2.json` | 完成，20/20 恢复，18 次有效注入 |
 | E12 | 补充 F3 瞬态磁盘 | `configs/e12_disk_transient.json` | 完成，20/20 恢复，239 次注入 |
+| E13 | 磁盘错误率敏感性 | `configs/e13_disk_rate.json` | 完成，1/2–1/8 5/5 panic；1/16–1/32 5/5 恢复 |
 
 ## 复现
 

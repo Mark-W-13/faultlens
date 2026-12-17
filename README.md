@@ -152,7 +152,7 @@ python3 src/host/analyze.py --input experiments/results/e2 \
     --out experiments/results/e2/analysis
 ```
 
-> MVP 已完成并跑通：E0 基线、E2/E2b/E2c 随机 vs 覆盖引导 vs UCB、E4 安全矩阵、E6 开销、E7 磁盘加固 before/after、E8 契约 oracle、E9 bget 自然耗尽 before/after、E10 FS 一致性 oracle、E11/E12 补充实验。
+> MVP 已完成并跑通：E0 基线、E2/E2b/E2c 随机 vs 覆盖引导 vs UCB、E4 安全矩阵、E6 开销、E7 磁盘加固 before/after、E8 契约 oracle、E9 bget 自然耗尽 before/after、E10 FS 一致性 oracle、E11/E12/E13 补充实验。
 > 当前版本为可运行版本；未完成项在 `docs/05-测试与实验.md`、`docs/06-安全与鲁棒性.md` 中明确标注。
 
 ## 4. 仓库结构
@@ -215,6 +215,7 @@ faultlens/
 - **E9 bget 自然耗尽**：10 次重复，baseline 10/10 panic；hardened 10/10 等待后完成（`waits=1`）。
 - **E10 FS 一致性**：12/12 运行 fsck 通过；`fsck_test` 能检出 bitmap 泄漏、nlink 不一致、坏目录项。
 - **E11/E12 补充**：F2 部分拷贝 20/20 恢复（18 次有效注入）；F3 瞬态磁盘 20/20 恢复（239 次注入）。
+- **E13 磁盘错误率敏感性**：1/2–1/8 每档 5/5 panic，1/16–1/32 每档 5/5 恢复；与 E7/E12 的边界一致。
 
 完整表格、图表与分析见：
 
