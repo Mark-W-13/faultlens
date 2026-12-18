@@ -47,6 +47,37 @@ do_release(void)
 }
 
 static void
+print_summary(void)
+{
+  long leak;
+  const char *outcome;
+  int first;
+
+  leak = (long)st.kalloc_pages - (long)st.kalloc_base;
+  outcome = "RECOVERED";
+  if (leak != 0)
+    outcome = "LEAK";
+  else if (contract_code != 0)
+    outcome = "CONTRACT";
+
+  printf("FI_SUMMARY outcome=%s model=%d point=%d rate=1/%d seed=%ld injections=%ld eps=",
+         outcome, st.model, st.point, st.rate, st.seed, st.injections);
+  first = 1;
+  for (int i = 1; i < EP_MAX; i++) {
+    if (st.ep_bitmap & (1UL << i)) {
+      if (!first)
+        printf(",");
+      printf("%d", i);
+      first = 0;
+    }
+  }
+  if (first)
+    printf("none");
+  printf(" leak=%ld contract=%d bget_waits=%ld\n", leak, contract_code,
+         st.bget_waits);
+}
+
+static void
 print_stats(void)
 {
   if (do_stats() < 0) {
@@ -57,6 +88,11 @@ print_stats(void)
   // Disarm before printing: the printf write path itself performs a copyin,
   // which must not be faulted after the workload has finished.
   do_reset();
+
+  // One-line human summary for the teaching CLI.  FI_RESULT remains the
+  // machine-readable record used by the host campaign runner.
+  if (st.model != 0)
+    print_summary();
 
   printf("FI_RESULT {\"model\":%d,\"point\":%d,\"rate\":%d,\"seed\":%ld,"
          "\"seq\":%ld,\"injections\":%ld,\"ep_bitmap\":%ld,"

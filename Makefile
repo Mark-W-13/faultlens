@@ -4,7 +4,7 @@ XV6 := $(ROOT)/third_party/xv6-riscv
 TOOLPREFIX ?= riscv64-linux-gnu-
 JOBS ?= $(shell nproc 2>/dev/null || echo 4)
 
-.PHONY: all setup build variants run test clean exp plots patches security bget fsck overhead help
+.PHONY: all setup build variants run test clean exp plots report patches security bget fsck overhead help
 
 all: build
 
@@ -17,6 +17,7 @@ help:
 	@echo "  make variants 构建 hardened/baseline-disk/no-fi 三个变体"
 	@echo "  make exp      运行实验（CONFIG=...）"
 	@echo "  make plots    生成图表"
+	@echo "  make report   INPUT=experiments/results/e7_hardened 生成可读报告"
 	@echo "  make security 运行安全/鲁棒性矩阵"
 	@echo "  make bget     运行 bget 自然耗尽 before/after"
 	@echo "  make fsck     校验 xv6 fsck（干净镜像 + 3 种损坏）"
@@ -41,12 +42,16 @@ run: build
 
 test:
 	bash tests/smoke.sh
+	bash tests/cli_test.sh
 
 exp:
 	bash scripts/exp.sh "$(CONFIG)"
 
 plots:
 	bash scripts/plots.sh
+
+report:
+	python3 src/host/report.py --input "$(INPUT)"
 
 security:
 	python3 src/host/security_test.py

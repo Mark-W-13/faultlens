@@ -1,5 +1,5 @@
 diff --git a/third_party/xv6-riscv/Makefile b/third_party/xv6-riscv/Makefile
-index a26f3db..15371f2 100644
+index a26f3db..aa0febf 100644
 --- a/third_party/xv6-riscv/Makefile
 +++ b/third_party/xv6-riscv/Makefile
 @@ -28,7 +28,9 @@ OBJS = \
@@ -13,7 +13,7 @@ index a26f3db..15371f2 100644
  
  # riscv64-unknown-elf- or riscv64-linux-gnu-
  # perhaps in /opt/riscv/bin
-@@ -64,6 +66,13 @@ OBJDUMP = $(TOOLPREFIX)objdump
+@@ -64,6 +66,14 @@ OBJDUMP = $(TOOLPREFIX)objdump
  DETFLAGS = -ffile-prefix-map=$(CURDIR)=.
  
  CFLAGS = -Wall -Werror -Wno-unknown-attributes -O -fno-omit-frame-pointer -ggdb -gdwarf-2
@@ -23,11 +23,12 @@ index a26f3db..15371f2 100644
 +# the first injected disk error (used for before/after experiments).
 +FI_ENABLE ?= 1
 +FI_DISK_HARDEN ?= 1
-+CFLAGS += -DFI_ENABLE=$(FI_ENABLE) -DFI_DISK_HARDEN=$(FI_DISK_HARDEN)
++FI_BGET_WAIT ?= 1
++CFLAGS += -DFI_ENABLE=$(FI_ENABLE) -DFI_DISK_HARDEN=$(FI_DISK_HARDEN) -DFI_BGET_WAIT=$(FI_BGET_WAIT)
  CFLAGS += $(DETFLAGS)
  CFLAGS += -march=rv64gc
  CFLAGS += -std=gnu99
-@@ -151,6 +160,7 @@ UPROGS=\
+@@ -151,6 +161,7 @@ UPROGS=\
  	$U/_forphan\
  	$U/_dorphan\
  	$U/_sync\
@@ -36,7 +37,7 @@ index a26f3db..15371f2 100644
  fs.img: mkfs/mkfs README $(UPROGS)
  	mkfs/mkfs fs.img README $(UPROGS)
 diff --git a/third_party/xv6-riscv/kernel/bio.c b/third_party/xv6-riscv/kernel/bio.c
-index 9738804..49eee22 100644
+index 9738804..cb6b565 100644
 --- a/third_party/xv6-riscv/kernel/bio.c
 +++ b/third_party/xv6-riscv/kernel/bio.c
 @@ -43,6 +43,7 @@ binit(void)
@@ -47,26 +48,97 @@ index 9738804..49eee22 100644
      b->next = bcache.head.next;
      b->prev = &bcache.head;
      initsleeplock(&b->lock, "buffer");
-@@ -59,6 +60,11 @@ bget(uint dev, uint blockno)
+@@ -59,32 +60,53 @@ bget(uint dev, uint blockno)
  {
    struct buf *b;
  
+-  acquire(&bcache.lock);
++  // FI_PT_BGET_NOBUF is a deliberately forced panic: it keeps a deterministic
++  // "old xv6 behavior" test point even when FI_BGET_WAIT hardens the natural
++  // exhaustion path below.
 +  if (fi_should_fail(FI_PT_BGET_NOBUF)) {
 +    fi_hit(EP_BGET_NOBUF);
 +    panic("bget: no buffers");
 +  }
-+
-   acquire(&bcache.lock);
  
-   // Is the block already cached?
-@@ -84,6 +90,7 @@ bget(uint dev, uint blockno)
-       return b;
+-  // Is the block already cached?
+-  for (b = bcache.head.next; b != &bcache.head; b = b->next) {
+-    if (b->dev == dev && b->blockno == blockno) {
+-      b->refcnt++;
+-      release(&bcache.lock);
+-      acquiresleep(&b->lock);
+-      return b;
++  for (;;) {
++    acquire(&bcache.lock);
++
++    // Is the block already cached?
++    for (b = bcache.head.next; b != &bcache.head; b = b->next) {
++      if (b->dev == dev && b->blockno == blockno) {
++        b->refcnt++;
++        release(&bcache.lock);
++        acquiresleep(&b->lock);
++        return b;
++      }
      }
+-  }
+ 
+-  // Not cached.
+-  // Recycle the least recently used (LRU) unused buffer.
+-  for (b = bcache.head.prev; b != &bcache.head; b = b->prev) {
+-    if (b->refcnt == 0) {
+-      b->dev = dev;
+-      b->blockno = blockno;
+-      b->valid = 0;
+-      b->refcnt = 1;
+-      release(&bcache.lock);
+-      acquiresleep(&b->lock);
+-      return b;
++    // Not cached.
++    // Recycle the least recently used (LRU) unused buffer.
++    for (b = bcache.head.prev; b != &bcache.head; b = b->prev) {
++      if (b->refcnt == 0) {
++        b->dev = dev;
++        b->blockno = blockno;
++        b->valid = 0;
++        b->refcnt = 1;
++        release(&bcache.lock);
++        acquiresleep(&b->lock);
++        return b;
++      }
+     }
++
++#if FI_BGET_WAIT
++    // No free buffer: wait for brelse() to wake us, then retry.
++    fi_bget_wait();
++    sleep_prepare(&bcache);
++    release(&bcache.lock);
++    sleep();
++#else
++    fi_hit(EP_BGET_NOBUF);
++    release(&bcache.lock);
++    panic("bget: no buffers");
++#endif
    }
-+  fi_hit(EP_BGET_NOBUF);
-   panic("bget: no buffers");
+-  panic("bget: no buffers");
  }
  
+ // Return a locked buf with the contents of the indicated block.
+@@ -124,13 +146,14 @@ brelse(struct buf *b)
+   acquire(&bcache.lock);
+   b->refcnt--;
+   if (b->refcnt == 0) {
+-    // no one is waiting for it.
++    // The buffer is free again: wake any bget waiter.
+     b->next->prev = b->prev;
+     b->prev->next = b->next;
+     b->next = bcache.head.next;
+     b->prev = &bcache.head;
+     bcache.head.next->prev = b;
+     bcache.head.next = b;
++    wakeup(&bcache);
+   }
+ 
+   release(&bcache.lock);
 diff --git a/third_party/xv6-riscv/kernel/buf.h b/third_party/xv6-riscv/kernel/buf.h
 index 75a6003..ad91c7f 100644
 --- a/third_party/xv6-riscv/kernel/buf.h
@@ -82,10 +154,10 @@ index 75a6003..ad91c7f 100644
    uint blockno;
    struct sleeplock lock;
 diff --git a/third_party/xv6-riscv/kernel/defs.h b/third_party/xv6-riscv/kernel/defs.h
-index 0ae6896..258c4ef 100644
+index 0ae6896..36b2f16 100644
 --- a/third_party/xv6-riscv/kernel/defs.h
 +++ b/third_party/xv6-riscv/kernel/defs.h
-@@ -10,6 +10,22 @@ struct sleeplock;
+@@ -10,6 +10,25 @@ struct sleeplock;
  struct stat;
  struct superblock;
  
@@ -101,6 +173,9 @@ index 0ae6896..258c4ef 100644
 +void            fi_suspend(void);
 +void            fi_resume(void);
 +void            fi_disk_error(void);
++void            fi_bget_wait(void);
++int             fi_buf_hold(int);
++void            fi_buf_release(void);
 +void            fi_kalloc_account(int);
 +void            fi_get_stats(struct fi_stats*);
 +uint64          sys_fi(void);
@@ -161,10 +236,10 @@ index 8c9673f..8e0236e 100644
    sp = sz;
 diff --git a/third_party/xv6-riscv/kernel/fi.c b/third_party/xv6-riscv/kernel/fi.c
 new file mode 100644
-index 0000000..3a63db3
+index 0000000..0e76528
 --- /dev/null
 +++ b/third_party/xv6-riscv/kernel/fi.c
-@@ -0,0 +1,308 @@
+@@ -0,0 +1,359 @@
 +// FaultLens kernel-side fault injector.
 +//
 +// Design notes:
@@ -179,8 +254,11 @@ index 0000000..3a63db3
 +#include "param.h"
 +#include "memlayout.h"
 +#include "spinlock.h"
++#include "sleeplock.h"
 +#include "riscv.h"
 +#include "defs.h"
++#include "fs.h"
++#include "buf.h"
 +#include "fi.h"
 +
 +#define FI_DEFAULT_MAX_INJ 100000
@@ -202,8 +280,14 @@ index 0000000..3a63db3
 +  uint64 kalloc_pages;
 +  uint64 kalloc_base;
 +  uint64 disk_errors;
++  uint64 bget_waits;
 +  struct fi_point_stat points[FI_PT_MAX];
 +} fi;
++
++// Test-only buffer hold set: hold NBUF buffers to force natural cache
++// exhaustion, then release them and verify that a waiter makes progress.
++static struct buf *fi_held[NBUF];
++static int fi_nheld;
 +
 +static int
 +fi_point_model(int pt)
@@ -284,6 +368,7 @@ index 0000000..3a63db3
 +  memset(fi.ep_hits, 0, sizeof(fi.ep_hits));
 +  memset(fi.points, 0, sizeof(fi.points));
 +  fi.disk_errors = 0;
++  fi.bget_waits = 0;
 +  fi.kalloc_base = fi.kalloc_pages;
 +  release(&fi.lock);
 +  return 1;
@@ -306,6 +391,7 @@ index 0000000..3a63db3
 +  memset(fi.ep_hits, 0, sizeof(fi.ep_hits));
 +  memset(fi.points, 0, sizeof(fi.points));
 +  fi.disk_errors = 0;
++  fi.bget_waits = 0;
 +  fi.kalloc_base = fi.kalloc_pages;
 +  release(&fi.lock);
 +}
@@ -433,6 +519,45 @@ index 0000000..3a63db3
 +}
 +
 +void
++fi_bget_wait(void)
++{
++  if (!fi.ready)
++    return;
++  acquire(&fi.lock);
++  fi.bget_waits++;
++  release(&fi.lock);
++}
++
++// Test-only: hold n distinct buffers to force the cache-empty path.
++int
++fi_buf_hold(int n)
++{
++#if !FI_ENABLE
++  (void)n;
++  return -1;
++#endif
++  if (!fi.ready || n <= 0 || n > NBUF)
++    return -1;
++  while (fi_nheld < n && fi_nheld < NBUF) {
++    struct buf *b = bread(0, 1000 + fi_nheld);
++    if (b == 0)
++      break;
++    fi_held[fi_nheld++] = b;
++  }
++  return fi_nheld;
++}
++
++void
++fi_buf_release(void)
++{
++  while (fi_nheld > 0) {
++    struct buf *b = fi_held[--fi_nheld];
++    fi_held[fi_nheld] = 0;
++    brelse(b);
++  }
++}
++
++void
 +fi_kalloc_account(int delta)
 +{
 +#if !FI_ENABLE
@@ -470,15 +595,16 @@ index 0000000..3a63db3
 +  out->kalloc_pages = fi.kalloc_pages;
 +  out->kalloc_base = fi.kalloc_base;
 +  out->disk_errors = fi.disk_errors;
++  out->bget_waits = fi.bget_waits;
 +  memmove(out->points, fi.points, sizeof(fi.points));
 +  release(&fi.lock);
 +}
 diff --git a/third_party/xv6-riscv/kernel/fi.h b/third_party/xv6-riscv/kernel/fi.h
 new file mode 100644
-index 0000000..b9815b0
+index 0000000..4d587fa
 --- /dev/null
 +++ b/third_party/xv6-riscv/kernel/fi.h
-@@ -0,0 +1,112 @@
+@@ -0,0 +1,121 @@
 +// FaultLens public fault-injection interface.
 +//
 +// This header is shared by the kernel and by user-space test programs.
@@ -501,6 +627,12 @@ index 0000000..b9815b0
 +#endif
 +
 +#define FI_DISK_MAX_RETRY 3
++
++// Buffer-cache exhaustion hardening: wait for a buffer instead of panicking.
++// Build with -DFI_BGET_WAIT=0 to reproduce the original panic path.
++#ifndef FI_BGET_WAIT
++#define FI_BGET_WAIT 1
++#endif
 +
 +// Magic token required by fi_arm/fi_reset. It is not a security boundary
 +// against a privileged attacker; it keeps accidental calls from arming the
@@ -563,6 +695,8 @@ index 0000000..b9815b0
 +  FI_OP_STATS = 1,
 +  FI_OP_RESET = 2,
 +  FI_OP_PING = 3,
++  FI_OP_HOLD = 4,   // test-only: hold n buffers to exhaust the cache
++  FI_OP_RELEASE = 5 // test-only: release held buffers
 +};
 +
 +struct fi_point_stat {
@@ -587,6 +721,7 @@ index 0000000..b9815b0
 +  uint64 kalloc_pages;
 +  uint64 kalloc_base;
 +  uint64 disk_errors;
++  uint64 bget_waits;
 +  struct fi_point_stat points[FI_PT_MAX];
 +};
 +
@@ -777,10 +912,10 @@ index 5a4a39f..b37b806 100644
 +#define SYS_fi     23
 diff --git a/third_party/xv6-riscv/kernel/sysfi.c b/third_party/xv6-riscv/kernel/sysfi.c
 new file mode 100644
-index 0000000..4929c1c
+index 0000000..4ede1f0
 --- /dev/null
 +++ b/third_party/xv6-riscv/kernel/sysfi.c
-@@ -0,0 +1,74 @@
+@@ -0,0 +1,89 @@
 +// FaultLens system call: configuration and statistics.
 +#include "types.h"
 +#include "param.h"
@@ -800,6 +935,7 @@ index 0000000..4929c1c
 +  uint64 seed;
 +  uint64 ubuf;
 +  int max;
++  int n;
 +  struct fi_stats st;
 +  struct proc *p = myproc();
 +
@@ -826,6 +962,20 @@ index 0000000..4929c1c
 +    if (magic != FI_MAGIC)
 +      return -1;
 +    fi_reset();
++    return 0;
++
++  case FI_OP_HOLD:
++    argaddr(1, &magic);
++    argint(2, &n);
++    if (magic != FI_MAGIC)
++      return -1;
++    return fi_buf_hold(n);
++
++  case FI_OP_RELEASE:
++    argaddr(1, &magic);
++    if (magic != FI_MAGIC)
++      return -1;
++    fi_buf_release();
 +    return 0;
 +
 +  case FI_OP_STATS:
@@ -1059,10 +1209,10 @@ index f50650b..b6f80cc 100644
  }
 diff --git a/third_party/xv6-riscv/user/fi_run.c b/third_party/xv6-riscv/user/fi_run.c
 new file mode 100644
-index 0000000..0b19cda
+index 0000000..84af33e
 --- /dev/null
 +++ b/third_party/xv6-riscv/user/fi_run.c
-@@ -0,0 +1,238 @@
+@@ -0,0 +1,314 @@
 +// FaultLens user-space driver.
 +//
 +// Usage:
@@ -1077,6 +1227,8 @@ index 0000000..0b19cda
 +#include "user/user.h"
 +
 +static struct fi_stats st;
++// 0 = ok, 1 = sbrk failure changed the break, 2 = fork failure left a child.
++static int contract_code;
 +
 +static int
 +do_arm(int model, int point, int rate, uint64 seed)
@@ -1097,11 +1249,24 @@ index 0000000..0b19cda
 +  return fi(FI_OP_STATS, (uint64)&st, (uint64)sizeof(st), 0, 0, 0);
 +}
 +
++static int
++do_hold(int n)
++{
++  return fi(FI_OP_HOLD, FI_MAGIC, (uint64)n, 0, 0, 0);
++}
++
++static int
++do_release(void)
++{
++  return fi(FI_OP_RELEASE, FI_MAGIC, 0, 0, 0, 0);
++}
++
 +static void
 +print_stats(void)
 +{
 +  if (do_stats() < 0) {
 +    printf("FI_STATS_FAIL\n");
++    do_reset();
 +    return;
 +  }
 +  // Disarm before printing: the printf write path itself performs a copyin,
@@ -1110,9 +1275,11 @@ index 0000000..0b19cda
 +
 +  printf("FI_RESULT {\"model\":%d,\"point\":%d,\"rate\":%d,\"seed\":%ld,"
 +         "\"seq\":%ld,\"injections\":%ld,\"ep_bitmap\":%ld,"
-+         "\"kalloc_pages\":%ld,\"kalloc_base\":%ld,\"disk_errors\":%ld}\n",
++         "\"kalloc_pages\":%ld,\"kalloc_base\":%ld,\"disk_errors\":%ld,"
++         "\"contract_code\":%d,\"bget_waits\":%ld}\n",
 +         st.model, st.point, st.rate, st.seed, st.seq, st.injections,
-+         st.ep_bitmap, st.kalloc_pages, st.kalloc_base, st.disk_errors);
++         st.ep_bitmap, st.kalloc_pages, st.kalloc_base, st.disk_errors,
++         contract_code, st.bget_waits);
 +}
 +
 +static void
@@ -1124,12 +1291,24 @@ index 0000000..0b19cda
 +    int pid = fork();
 +    if (pid == 0)
 +      exit(0);
-+    if (pid > 0)
-+      wait(0);
++    if (pid > 0) {
++      if (wait(0) < 0 && contract_code == 0)
++        contract_code = 2;
++    } else {
++      // A failed fork must not leave a waitable child behind.
++      if (wait(0) != -1 && contract_code == 0)
++        contract_code = 2;
++    }
 +
++    char *before = sbrk(0);
 +    char *p = sbrk(4096);
-+    if (p != SBRK_ERROR)
++    if (p == SBRK_ERROR) {
++      // A failed sbrk must not change the program break.
++      if (sbrk(0) != before && contract_code == 0)
++        contract_code = 1;
++    } else {
 +      total += 4096;
++    }
 +  }
 +
 +  if (total > 0)
@@ -1198,6 +1377,46 @@ index 0000000..0b19cda
 +  workload_pipe(iters);
 +}
 +
++// Test-only: hold n buffers, fork a child that needs a buffer, wait until it
++// blocks, then release.  Success requires bget_waits > 0 (the wait path ran).
++static void
++holdtest(int n)
++{
++  if (do_hold(n) < 0) {
++    printf("FI_HOLDTEST FAIL hold\n");
++    return;
++  }
++
++  int pid = fork();
++  if (pid == 0) {
++    int fd = open("fi_tmp", O_CREATE | O_RDWR);
++    int ok = 0;
++    if (fd >= 0) {
++      write(fd, "x", 1);
++      close(fd);
++      unlink("fi_tmp");
++      ok = 1;
++    }
++    exit(ok ? 0 : 1);
++  }
++  if (pid < 0) {
++    do_release();
++    printf("FI_HOLDTEST FAIL fork\n");
++    return;
++  }
++
++  // Give the child time to reach bget and sleep on the empty cache.
++  pause(50);
++  do_release();
++
++  int xstate = -1;
++  wait(&xstate);
++  do_stats();
++  printf("FI_HOLDTEST %s waits=%ld\n", xstate == 0 ? "OK" : "FAIL",
++         st.bget_waits);
++  do_reset();
++}
++
 +static void
 +run_workload(char *workload, int iters)
 +{
@@ -1221,7 +1440,7 @@ index 0000000..0b19cda
 +main(int argc, char **argv)
 +{
 +  if (argc < 2) {
-+    printf("usage: fi_run ping|stats|reset|run ...\n");
++    printf("usage: fi_run ping|stats|reset|baseline|holdtest|run ...\n");
 +    exit(1);
 +  }
 +
@@ -1258,6 +1477,13 @@ index 0000000..0b19cda
 +    exit(0);
 +  }
 +
++  if (strcmp(argv[1], "holdtest") == 0 && argc >= 3) {
++    int n = atoi(argv[2]);
++    printf("FI_HOLDTEST_START n=%d\n", n);
++    holdtest(n);
++    exit(0);
++  }
++
 +  if (strcmp(argv[1], "stats") == 0) {
 +    print_stats();
 +    exit(0);
@@ -1273,7 +1499,7 @@ index 0000000..0b19cda
 +  }
 +
 +  if (strcmp(argv[1], "run") != 0 || argc < 7) {
-+    printf("usage: fi_run run <alloc|exec|file|pipe|mixed> <model> <point> <rate> <seed> [iters]\n");
++    printf("usage: fi_run run <alloc|exec|file|pipe|mixed> <model> <point> <rate=1/N> <seed> [iters]\n");
 +    exit(1);
 +  }
 +
