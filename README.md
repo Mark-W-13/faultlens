@@ -37,7 +37,7 @@ FaultLens 以 MIT xv6-riscv 为基线，在分配、用户拷贝、块 I/O 等�
 
 ## 提交材料
 
-- 设计文档：[docs/FaultLens-design.pdf](docs/FaultLens-design.pdf)（54 页，含设计思路、代码实现、实验结果与边界）
+- 设计文档：[docs/FaultLens-design.pdf](docs/FaultLens-design.pdf)（55 页，含设计思路、代码实现、实验结果与边界）
 - 完整工程：本仓库；构建与运行见 [快速开始](#3-快速开始)
 - 演示视频：待补充（完成后在本文档与设计文档中放百度网盘链接）
 
@@ -151,6 +151,25 @@ python3 src/host/campaign.py --config experiments/configs/e2_random_vs_coverage.
 python3 src/host/analyze.py --input experiments/results/e2 \
     --out experiments/results/e2/analysis
 ```
+
+### 轻量输出与详细报告
+
+`fi_run run ...` 结束时会先输出一行适合直接阅读的摘要，`FI_RESULT` JSON 仍然保留给 host 工具：
+
+```text
+FI_SUMMARY outcome=RECOVERED model=3 point=11 rate=1/32 seed=55014 injections=6 eps=11 leak=0 contract=0 bget_waits=0
+FI_RESULT {...}
+```
+
+需要看某个实验的详细报告时，不重跑 QEMU：
+
+```bash
+python3 src/host/report.py --input experiments/results/e7_hardened
+python3 src/host/report.py --input experiments/results/e7_hardened --logs
+make report INPUT=experiments/results/e7_hardened
+```
+
+`report.py` 汇总 outcome、注入次数、EP、按 strategy/point/rate 的统计；加 `--logs` 会附带少量串口日志中的 panic 摘要。
 
 > MVP 已完成并跑通：E0 基线、E2/E2b/E2c 随机 vs 覆盖引导 vs UCB、E4 安全矩阵、E6 开销、E7 磁盘加固 before/after、E8 契约 oracle、E9 bget 自然耗尽 before/after、E10 FS 一致性 oracle、E11/E12/E13 补充实验。
 > 当前版本为可运行版本；未完成项在 `docs/05-测试与实验.md`、`docs/06-安全与鲁棒性.md` 中明确标注。
