@@ -1,0 +1,15 @@
+{
+  "name": "e15_f2_rate",
+  "repo": ".",
+  "kernel": "build/variants/hardened/kernel",
+  "fs": "build/variants/hardened/fs.img",
+  "points": [10],
+  "rates": [2, 4, 8, 16, 32],
+  "seeds": [101, 202, 303, 404, 505],
+  "strategies": ["random"],
+  "iters": 10,
+  "max_runs": 25,
+  "timeout": 20,
+  "smp": 1,
+  "mem": "128M"
+}
