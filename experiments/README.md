@@ -27,6 +27,8 @@ results/    汇总 CSV/JSON/图表（入库）；*/raw/ 原始串口日志（git
 | E11 | 补充 F2 部分拷贝 | `configs/e11_f2.json` | 完成，20/20 恢复，18 次有效注入 |
 | E12 | 补充 F3 瞬态磁盘 | `configs/e12_disk_transient.json` | 完成，20/20 恢复，239 次注入 |
 | E13 | 磁盘错误率敏感性 | `configs/e13_disk_rate.json` | 完成，1/2–1/8 5/5 panic；1/16–1/32 5/5 恢复 |
+| E14 | 2-hart 磁盘 pilot | `configs/e14_smp2_disk.json` | 完成，10/10 恢复，107 注入 |
+| E15 | F2 部分拷贝 rate 敏感性 | `configs/e15_f2_rate.json` | 完成，25/25 恢复，19/25 有效注入 |
 
 ## 复现
 
